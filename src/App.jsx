@@ -1,5 +1,4 @@
 import AppearanceStudio,{useAppearance,appearanceStyle} from './components/AppearanceStudio.jsx';
-import './next-generation.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight, Check, Copy, Hash, LockKeyhole, LogOut, Menu, MessageCircle,
@@ -416,7 +415,7 @@ function ChatApp({ session }) {
     event.preventDefault();
     setMemberContext({x:event.clientX,y:event.clientY,id,title:name});
   };
-  const messageMember=(id)=>{setDmTarget({id,request:Date.now()});setDmMode(true);setMobileSidebar(false);};
+  const messageMember=(id)=>{setHome(false);setDmTarget({id,request:Date.now()});setDmMode(true);setMobileSidebar(false);};
   const menuForMember=({id})=>id===session.user.id
     ? [{label:'View Profile',icon:UserRound,onClick:()=>openPeek(id)}]
     : [
@@ -510,12 +509,12 @@ function ChatApp({ session }) {
         const { data, error: operationError } = await supabase.rpc('create_server', { p_name: modalValue.trim() });
         if (operationError) throw operationError;
         await refreshServers(data);
-        setMobileSidebar(true);
+        setHome(false);setDmMode(false);setMobileSidebar(true);
       } else if (modal === 'join') {
         const { data, error: operationError } = await supabase.rpc('join_server', { p_code: modalValue.trim() });
         if (operationError) throw operationError;
         await refreshServers(data);
-        setMobileSidebar(true);
+        setHome(false);setDmMode(false);setMobileSidebar(true);
       } else if (modal === 'channel') {
         const { data, error: operationError } = await supabase.rpc('create_channel', {
           p_server_id: activeServerId, p_name: modalValue.trim(),
@@ -685,6 +684,7 @@ function ChatApp({ session }) {
       </main>
       </>}
 
+      <nav className="next-mobile-nav" aria-label="Main navigation"><button onClick={()=>{setHome(true);setMobileSidebar(false);}}>Home</button><button onClick={()=>{setHome(false);setDmMode(true);setMobileSidebar(true);}}>Messages</button><button onClick={()=>{setHome(false);setDmMode(false);setMobileSidebar(true);}}>Spaces</button><button onClick={()=>setModal('appearance')}>Appearance</button></nav>
       <VoiceCallPanel voice={voice}/>
       {peek && <ProfilePeek person={peek} onClose={()=>setPeek(null)}/>}
       {deleteTarget && <Dialog title="Delete server?" onClose={() => { if (!deletingServerRef.current) { setDeleteTarget(null); setDeleteError(''); } }}>
