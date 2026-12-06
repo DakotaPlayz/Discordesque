@@ -26,3 +26,7 @@
 @media(prefers-reduced-motion:reduce){.next-shell *{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 .next-shell .dm-thread,.next-shell .dm-find-button,.next-shell .message-user-link{color:var(--next-text)}
 .next-shell .dm-thread.selected{background:color-mix(in srgb,var(--next-accent) 22%,var(--next-panel))}
+
+.next-shell,.next-shell button,.next-shell input,.next-shell textarea,.next-shell select{font-family:var(--next-typeface)}
+.next-shell .chat,.next-shell .next-home,.next-shell .next-preview{background-color:var(--next-bg);background-image:var(--next-wallpaper);background-size:var(--next-wallpaper-size)}
+.next-card[hidden]{display:none!important}.next-widget-settings{border:1px solid #8885;border-radius:var(--next-radius);padding:12px;display:grid;gap:10px}.next-widget-settings label{display:flex;gap:8px;align-items:center}.next-controls select{background:var(--next-bg);color:var(--next-text);border:1px solid #8885;border-radius:8px;padding:8px}.next-mobile-nav button:focus-visible{outline-offset:-3px}
