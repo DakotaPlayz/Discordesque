@@ -1,3 +1,5 @@
+import AppearanceStudio,{useAppearance,appearanceStyle} from './components/AppearanceStudio.jsx';
+import './next-generation.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight, Check, Copy, Hash, LockKeyhole, LogOut, Menu, MessageCircle,
@@ -162,6 +164,10 @@ function ConfirmationScreen({ session, onContinue }) {
 }
 
 function ChatApp({ session }) {
+  const [prefs,setPrefs]=useAppearance(session.user.id);
+  const [home,setHome]=useState(true);
+  const [search,setSearch]=useState('');
+  useEffect(()=>{const handler=e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();setSearch('');setModal('command');}};window.addEventListener('keydown',handler);return()=>window.removeEventListener('keydown',handler);},[]);
   const voice = useVoiceCalls(session.user.id);
   const [profile, setProfile] = useState(null);
   const [dmMode, setDmMode] = useState(false);
@@ -185,7 +191,7 @@ function ChatApp({ session }) {
   const [modalValue, setModalValue] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
-  const [mobileSidebar, setMobileSidebar] = useState(true);
+  const [mobileSidebar, setMobileSidebar] = useState(false);
   const [copied, setCopied] = useState(false);
   const [loadingMessages, setLoadingMessages] = useState(false);
   const messagesBottom = useRef(null);
@@ -563,6 +569,7 @@ function ChatApp({ session }) {
   }
 
   function selectServer(id) {
+    setHome(false);
     setDmMode(false);
     setActiveServerId(id);
     setMobileSidebar(true);
@@ -584,9 +591,12 @@ function ChatApp({ session }) {
   };
 
   return (
-    <div className={'app-shell' + (mobileSidebar ? ' show-sidebar' : '')}>
+    <div style={appearanceStyle(prefs)} className={'app-shell next-shell'+(prefs.motion?'':' next-still')+(prefs.bubbles?' next-bubbles':'') + (mobileSidebar ? ' show-sidebar' : '')}>
       <nav className="server-rail" aria-label="Servers">
-        <button type="button" className={'rail-brand rail-home' + (dmMode ? ' selected' : '')} title="Direct messages" aria-label="Direct messages" onClick={() => { setDmMode(true); setMobileSidebar(true); setError(''); }}><Brand compact /></button>
+        <button type="button" className={'rail-brand rail-home' + (dmMode ? ' selected' : '')} title="Direct messages" aria-label="Direct messages" onClick={() => { setHome(false); setDmMode(true); setMobileSidebar(true); setError(''); }}><Brand compact /></button>
+        <button className="server-bubble" title="Home dashboard" aria-label="Home dashboard" onClick={()=>{setHome(true);setMobileSidebar(false);}}>⌂</button>
+        <button className="server-bubble" title="Search (Ctrl+K)" aria-label="Search" onClick={()=>{setSearch('');setModal('command');}}>⌕</button>
+        <button className="server-bubble" title="Appearance Studio" aria-label="Appearance Studio" onClick={()=>setModal('appearance')}>✦</button>
         <div className="rail-rule" />
         <div className="server-list">
           {sortedServers.map((item) => (
@@ -601,7 +611,7 @@ function ChatApp({ session }) {
       </nav>
       {serverContext&&<ContextMenu menu={serverContext} onClose={closeServerContext} items={menuForServer(serverContext.item)}/>}
       {memberContext&&<ContextMenu menu={memberContext} onClose={()=>setMemberContext(null)} items={menuForMember(memberContext)}/>}
-      {dmMode ? <DirectMessages session={session} servers={servers} displayName={currentName}
+      {home ? <main className="next-home"><button className="secondary-button" onClick={()=>{setHome(false);setMobileSidebar(true);}}>Browse spaces</button><h1>Welcome, {currentName}.</h1><p>Your people. Your spaces. Your Mirlume.</p><div className="next-home-grid"><section className="next-card"><h2>Conversations</h2><button className="primary-button" onClick={()=>{setHome(false);setDmMode(true);setMobileSidebar(true);}}>Open direct messages</button></section><section className="next-card"><h2>Your communities</h2>{servers.map(item=><button key={item.id} className="secondary-button" onClick={()=>selectServer(item.id)}>{item.name}</button>)}<div><button className="secondary-button" onClick={()=>openDialog('create')}>Create</button><button className="secondary-button" onClick={()=>openDialog('join')}>Join</button></div></section><section className="next-card"><h2>Make it yours</h2><button className="primary-button" onClick={()=>setModal('appearance')}>Appearance Studio</button><button className="secondary-button" onClick={()=>openDialog('identity')}>Edit profile</button></section></div></main> : dmMode ? <DirectMessages session={session} servers={servers} displayName={currentName}
         openProfile={() => openDialog('identity')} profile={profile} sidebarOpen={mobileSidebar}
         setSidebarOpen={setMobileSidebar} targetPeer={dmTarget} voice={voice}/> : <>
       <aside className="channel-sidebar">
@@ -692,8 +702,8 @@ function ChatApp({ session }) {
           </div>
         </div>
       </Dialog>}
-      {modal && <Dialog title={modal==='identity'?'Personalize your Mirlume experience':dialogTitle[modal]} onClose={() => setModal('')}>
-        {modal === 'identity' ? (
+      {modal && <Dialog title={modal==='appearance'?'Appearance Studio':modal==='command'?'Find your way':modal==='identity'?'Personalize your Mirlume experience':dialogTitle[modal]} onClose={() => setModal('')}>
+        {modal==='appearance'?<AppearanceStudio prefs={prefs} setPrefs={setPrefs}/>:modal==='command'?<div className="next-studio"><input autoFocus className="next-search" aria-label="Search spaces and actions" placeholder="Find a space or action" value={search} onChange={e=>setSearch(e.target.value)}/><div className="next-results">{[{name:'Home dashboard',run:()=>{setHome(true);setMobileSidebar(false);}}, {name:'Direct messages',run:()=>{setHome(false);setDmMode(true);setMobileSidebar(true);}}, {name:'Appearance Studio',run:()=>setModal('appearance')}, ...servers.map(item=>({name:item.name,run:()=>selectServer(item.id)}))].filter(item=>item.name.toLowerCase().includes(search.toLowerCase())).map(item=><button key={item.name} className="secondary-button" onClick={()=>{setModal('');item.run();}}>{item.name}</button>)}</div></div>:modal === 'identity' ? (
           <IdentityStudio session={session} profile={profile} server={server} isOwner={isOwner}
             onClose={()=>setModal('')}
             onSaved={async next=>{if(next)setProfile(next);await refreshServers();await refreshMemberProfiles();if(activeChannelId)await refreshMessages(activeChannelId);}}/>
