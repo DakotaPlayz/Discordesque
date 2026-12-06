@@ -1,3 +1,4 @@
+import {CommunityChannels,CommunityWelcome,useLocalCommunityPreferences} from './components/CommunityEnhancements.jsx';
 import {Home,MessageSquare,Layers,Palette} from 'lucide-react';
 import {useConversationDraft,useComposerEdit,EditPreview,useMessageBookmarks,Bookmarks,MessageBody,MessageActions,ReplyPreview,useHistorySearch,ConversationSearch} from './components/ConversationTools.jsx';
 import MessageReactions,{useReactions} from './components/MessageReactions.jsx';
@@ -175,6 +176,7 @@ function ChatApp({ session }) {
   useEffect(()=>{const handler=e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();setSearch('');setModal('command');}};window.addEventListener('keydown',handler);return()=>window.removeEventListener('keydown',handler);},[]);
   const voice = useVoiceCalls(session.user.id);
   const communityVoice=useCommunityVoice(session.user.id);
+  const welcome=useLocalCommunityPreferences(session.user.id);
   useEffect(()=>{if(voice.call&&communityVoice.room)communityVoice.leave();},[voice.call?.id,communityVoice.room?.sid]);
   const [profile, setProfile] = useState(null);
   const [dmMode, setDmMode] = useState(false);
@@ -672,11 +674,7 @@ function ChatApp({ session }) {
               </div>
             </div>
             <div className="section-heading"><span>TEXT CHANNELS</span>{isOwner && <button className="icon-button" title="Add channel" aria-label="Add channel" onClick={() => openDialog('channel')}><Plus size={17} /></button>}</div>
-            <div className="channel-list">{channels.map((item) => (
-              <button className={'channel-item' + (activeChannelId === item.id ? ' selected' : '')} key={item.id} onClick={() => selectChannel(item.id)}>
-                <Hash size={20} /><span>{item.name}</span>
-              </button>
-            ))}</div>
+            {!welcome.seen.includes(server.id)&&<CommunityWelcome server={server} onDismiss={()=>welcome.dismiss(server.id)}/>}<CommunityChannels key={server.id} uid={session.user.id} server={server} channels={channels} activeId={activeChannelId} onSelect={selectChannel}/>
             <div className="section-heading"><span>VOICE CHANNELS</span></div><button type="button" className={'channel-item'+(communityVoice.room?.sid===server.id?' selected':'')} disabled={Boolean(voice.call)||Boolean(communityVoice.room&&communityVoice.room.sid!==server.id)} onClick={()=>communityVoice.room?.sid===server.id?communityVoice.leave():communityVoice.join(server.id,server.name)}><Volume2 size={20}/><span>General voice</span>{communityVoice.room?.sid===server.id&&<small>{communityVoice.members.length}</small>}</button>
             <div className="sidebar-spacer" />
             <button className="invite-card" onClick={() => openDialog('invite')}><UsersRound size={20} /><span>Invite friends<small>Share a private invite code</small></span><ArrowRight size={16} /></button>
