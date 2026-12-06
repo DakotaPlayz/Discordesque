@@ -179,3 +179,13 @@
  .next-shell .dm-transfer-state{bottom:calc(var(--mirlume-safe-bottom) + 160px);}
  .next-shell .voice-call-notice,.next-shell .android-update-banner{bottom:calc(var(--mirlume-safe-bottom) + 84px);}
 }
+
+/* Inline composer editing, preserving the unsent message draft. */
+.next-shell .next-edit-preview{display:flex;align-items:center;gap:10px;padding:10px 12px;margin:0 0 6px;border:1px solid color-mix(in srgb,var(--next-accent) 42%,transparent);border-radius:var(--next-radius);background:color-mix(in srgb,var(--next-accent) 12%,var(--next-panel));color:var(--next-text);}
+.next-shell .next-edit-preview>svg{color:var(--next-accent);flex-shrink:0;}
+.next-shell .next-edit-preview>div{display:grid;gap:3px;flex:1;min-width:0;}
+.next-shell .next-edit-preview strong{font-size:13px;}
+.next-shell .next-edit-preview small{font-size:11px;opacity:.75;}
+.next-shell .composer-area:has(.next-edit-preview) .composer{border-color:var(--next-accent);}
+.next-shell .composer-area:has(.next-edit-preview) .send-button{font-size:22px;}
+@media(max-width:700px){.next-shell .next-edit-preview small{display:none;}.next-shell .next-edit-preview{padding:8px 10px;}.next-shell .composer-area:has(.next-edit-preview) textarea{min-height:42px;}}
