@@ -373,7 +373,7 @@ export default function DirectMessages({ session, servers, displayName, profile,
             const name = isMine ? displayName : peerName;
             return <div key={msg.id}>
               {dayChange && <div className="day-marker"><span>{formatDay(msg.created_at)}</span></div>}
-              <article className={'message' + (compact ? ' compact' : '')}>
+              <article className={'message' + (isMine?' next-own':'') + (compact ? ' compact' : '')}>
                 {compact ? <span className="compact-time">{formatTime(msg.created_at)}</span> : <button type="button" className="message-profile-trigger" onClick={()=>setPeek(isMine?profile:(peerMap[activePerson]||null))}><InitialAvatar name={name} own={isMine} size="small" path={isMine?profile?.avatar_path:peerMap[activePerson]?.avatar_path}/></button>}
                 <div className="message-content">
                   {!compact && <div className="message-meta"><button type="button" className="message-user-link" onClick={()=>setPeek(isMine?profile:(peerMap[activePerson]||null))}>{name}</button><time>{formatTime(msg.created_at)}</time></div>}
