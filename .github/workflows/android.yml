@@ -97,10 +97,18 @@ jobs:
           tools_dir=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
           test -n "$tools_dir"
           apk=android/app/build/outputs/apk/debug/app-debug.apk
-          "$tools_dir" sign --ks "$RUNNER_TEMP/mirlume-signing.p12" --ks-key-alias mirlume --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEYSTORE_PASSWORD --out "$RUNNER_TEMP/mirlume-signed.apk" "$apk"
-          actual=$("$tools_dir" verify --verbose --print-certs "$RUNNER_TEMP/mirlume-signed.apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          "$tools_dir" sign --ks-type PKCS12 --ks "$RUNNER_TEMP/mirlume-signing.p12" --ks-key-alias mirlume --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEYSTORE_PASSWORD --out "$RUNNER_TEMP/mirlume-signed.apk" "$apk"
           expected=$(printf '%s' "$ANDROID_CERT_SHA256" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')
-          test "$actual" = "$expected" || { echo "::error::Signing certificate mismatch"; exit 1; }
+          [[ "$expected" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::Configured certificate fingerprint must contain 64 hex digits"; exit 1; }
+          keystore_digest=$(keytool -exportcert -storetype PKCS12 -keystore "$RUNNER_TEMP/mirlume-signing.p12" -alias mirlume -storepass:env ANDROID_KEYSTORE_PASSWORD | sha256sum | cut -d ' ' -f 1)
+          echo "Expected certificate SHA256: $expected"
+          echo "Keystore certificate SHA256: $keystore_digest"
+          test "$keystore_digest" = "$expected" || { echo "::error::Keystore certificate differs from configured fingerprint"; exit 1; }
+          verification=$("$tools_dir" verify --verbose --print-certs "$RUNNER_TEMP/mirlume-signed.apk")
+          printf '%s\n' "$verification"
+          actual=$(printf '%s\n' "$verification" | awk 'tolower($0) ~ /^[[:space:]]*signer #[0-9]+ certificate sha-256 digest[[:space:]]*:/ {sub(/^[^:]*:[[:space:]]*/, ""); gsub(/[:[:space:]]/, ""); print tolower($0)}')
+          [[ "$actual" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::Expected exactly one APK signing certificate fingerprint"; exit 1; }
+          test "$actual" = "$expected" || { echo "::error::APK signing certificate mismatch"; exit 1; }
           mv "$RUNNER_TEMP/mirlume-signed.apk" "$apk"
       - name: Remove signing key from runner
         if: always()
