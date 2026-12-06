@@ -1,4 +1,4 @@
-import {useConversationDraft} from './components/ConversationTools.jsx';
+import {useConversationDraft,MessageActions,ReplyPreview} from './components/ConversationTools.jsx';
 import MessageReactions,{useReactions} from './components/MessageReactions.jsx';
 import AppearanceStudio,{useAppearance,appearanceStyle} from './components/AppearanceStudio.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -190,6 +190,17 @@ function ChatApp({ session }) {
   const reactions=useReactions('channel',messages,session.user.id);
   const [draft, setDraft] = useConversationDraft(session.user.id,'channel',activeChannelId);
   const [messageQuery,setMessageQuery]=useState('');
+  const [reply,setReply]=useState(null);
+  useEffect(()=>setReply(null),[activeChannelId]);
+  async function changeMessage(message,remove=false){
+    const body=remove?null:window.prompt('Edit message',message.body);
+    if(remove&&!window.confirm('Delete this message for everyone?'))return;
+    if(!remove&&(!body?.trim()||body.trim().length>2000))return;
+    const q=supabase.from('messages');
+    const {error}=await (remove?q.delete():q.update({body:body.trim(),edited_at:new Date().toISOString()})).eq('id',message.id).eq('channel_id',activeChannelId).eq('author_id',session.user.id).select('id');
+    if(error){setError(error.message);return;}
+    setMessages(prev=>remove?prev.filter(m=>m.id!==message.id):prev.map(m=>m.id===message.id?{...m,body:body.trim(),edited_at:new Date().toISOString()}:m));
+  }
   useEffect(()=>setMessageQuery(''),[activeChannelId]);
   const [modal, setModal] = useState('');
   const [modalValue, setModalValue] = useState('');
@@ -385,7 +396,7 @@ function ChatApp({ session }) {
   const refreshMessages = useCallback(async (channelId) => {
     if (!channelId) { setMessages([]); return; }
     const { data, error: loadError } = await supabase.from('messages')
-      .select('id, channel_id, author_id, body, created_at, profiles!messages_author_id_fkey(display_name, avatar_path, banner_path, bio, pronouns, status_text, accent_color)')
+      .select('id, channel_id, author_id, body, created_at, reply_to, edited_at, profiles!messages_author_id_fkey(display_name, avatar_path, banner_path, bio, pronouns, status_text, accent_color)')
       .eq('channel_id', channelId)
       .order('created_at', { ascending: false })
       .limit(100);
@@ -477,7 +488,7 @@ function ChatApp({ session }) {
     refreshMessages(activeChannelId).finally(() => { if (alive) setLoadingMessages(false); });
     const liveChannel = supabase.channel('channel-' + activeChannelId)
       .on('postgres_changes', {
-        event: 'INSERT',
+        event: '*',
         schema: 'public',
         table: 'messages',
         filter: 'channel_id=eq.' + activeChannelId,
@@ -550,10 +561,10 @@ function ChatApp({ session }) {
     setError('');
     try {
       const { error: sendError } = await supabase.from('messages').insert({
-        channel_id: activeChannelId, author_id: session.user.id, body: text,
+        channel_id: activeChannelId, author_id: session.user.id, body: text, reply_to:reply?.id??null,
       });
       if (sendError) throw sendError;
-      setDraft('');
+      setDraft('');setReply(null);
       await refreshMessages(activeChannelId);
     } catch (sendError) {
       setError(sendError.message || 'Could not send your message.');
@@ -676,7 +687,7 @@ function ChatApp({ session }) {
                     <article className={'message' + (compact ? ' compact' : '')}>
                       {compact ? <span className="compact-time">{timeOf(message.created_at)}</span> :
                         <button type="button" className="message-profile-trigger" onContextMenu={e=>openMemberMenu(e,message.author_id,who)} onClick={()=>openPeek(message.author_id)}><PersonAvatar name={who} path={avatarPath} color={message.profiles?.accent_color} own={message.author_id===session.user.id}/></button>}
-                      <div className="message-content">{!compact && <div className="message-meta"><button type="button" className="message-user-link" onContextMenu={e=>openMemberMenu(e,message.author_id,who)} onClick={()=>openPeek(message.author_id)}>{who}</button><time>{timeOf(message.created_at)}</time></div>}<div className="message-body">{message.body}</div><MessageReactions id={message.id} reactions={reactions}/></div>
+                      <div className="message-content">{!compact && <div className="message-meta"><button type="button" className="message-user-link" onContextMenu={e=>openMemberMenu(e,message.author_id,who)} onClick={()=>openPeek(message.author_id)}>{who}</button><time>{timeOf(message.created_at)}</time></div>}{message.reply_to&&<div className="next-quote">{messages.find(x=>String(x.id)===String(message.reply_to))?.body||'Earlier message'}</div>}<div className="message-body">{message.body}{message.edited_at&&<small> (edited)</small>}</div><MessageActions message={message} own={message.author_id===session.user.id} onReply={setReply} onEdit={x=>changeMessage(x)} onDelete={x=>changeMessage(x,true)}/><MessageReactions id={message.id} reactions={reactions}/></div>
                     </article>
                   </div>
                 );
@@ -687,7 +698,7 @@ function ChatApp({ session }) {
           )}
         </div>
         {error && <div className="error-banner" role="alert">{error}<button aria-label="Dismiss error" onClick={() => setError('')}><X size={16} /></button></div>}
-        {channel && <form className="composer-area" onSubmit={sendMessage}><div className="composer"><ChannelUpload key={channel.id} session={session} server={server} channel={channel} /><textarea value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={2000} rows={1} placeholder={'Message #' + channel.name} aria-label="Message" onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); sendMessage(); } }} /><button type="submit" className="send-button" aria-label="Send message" disabled={!draft.trim() || pending}><Send size={19} /></button></div><p className="composer-tip">Enter to send · Shift+Enter for a new line</p></form>}
+        {channel && <form className="composer-area" onSubmit={sendMessage}><ReplyPreview reply={reply} onCancel={()=>setReply(null)}/><div className="composer"><ChannelUpload key={channel.id} session={session} server={server} channel={channel} /><textarea value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={2000} rows={1} placeholder={'Message #' + channel.name} aria-label="Message" onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); sendMessage(); } }} /><button type="submit" className="send-button" aria-label="Send message" disabled={!draft.trim() || pending}><Send size={19} /></button></div><p className="composer-tip">Enter to send · Shift+Enter for a new line</p></form>}
       </main>
       </>}
 
