@@ -1,6 +1,6 @@
 import {supabase} from '../lib/supabase.js';
 import {useState,useEffect,useRef} from 'react';
-import {MoreHorizontal,Reply,Pencil,Trash2,Search,X} from 'lucide-react';
+import {MoreHorizontal,Reply,Pencil,Trash2,Search,X,Copy,Bookmark} from 'lucide-react';
 export function useConversationDraft(uid,kind,id){
  const key='mirlume-draft:'+uid+':'+kind+':'+id;
  const [drafts,setDrafts]=useState({});
@@ -9,11 +9,11 @@ export function useConversationDraft(uid,kind,id){
  function setValue(v){if(!id)return;setDrafts(p=>({...p,[key]:v}));try{if(v)localStorage.setItem(key,v);else localStorage.removeItem(key);}catch{}}
  return [value,setValue];
 }
-export function MessageActions({message,own,onReply,onEdit,onDelete}){
+export function MessageActions({message,own,onReply,onEdit,onDelete,onBookmark,bookmarked}){
  const [open,setOpen]=useState(false);const root=useRef(null);
  useEffect(()=>{if(!open)return;const close=e=>{if(!root.current?.contains(e.target))setOpen(false);};const key=e=>{if(e.key==='Escape')setOpen(false);};document.addEventListener('pointerdown',close);document.addEventListener('keydown',key);return()=>{document.removeEventListener('pointerdown',close);document.removeEventListener('keydown',key);};},[open]);
  function act(fn){setOpen(false);fn(message);}
- return <div className="next-message-actions" ref={root}><button type="button" className="next-more-action" aria-label="Message actions" aria-expanded={open} onClick={()=>setOpen(v=>!v)}><MoreHorizontal size={18}/></button><div className={'next-action-options'+(open?' is-open':'')}><button type="button" onClick={()=>act(onReply)}><Reply size={15}/> Reply</button>{own&&<><button type="button" onClick={()=>act(onEdit)}><Pencil size={15}/> Edit</button><button type="button" onClick={()=>act(onDelete)}><Trash2 size={15}/> Delete</button></>}</div></div>;
+ return <div className="next-message-actions" ref={root}><button type="button" className="next-more-action" aria-label="Message actions" aria-expanded={open} onClick={()=>setOpen(v=>!v)}><MoreHorizontal size={18}/></button><div className={'next-action-options'+(open?' is-open':'')}><button type="button" onClick={()=>act(onReply)}><Reply size={15}/> Reply</button><button type="button" onClick={()=>act(async m=>{try{await navigator.clipboard.writeText(m.body);}catch{setOpen(true);}})}><Copy size={15}/> Copy text</button>{onBookmark&&<button type="button" onClick={()=>act(onBookmark)}><Bookmark size={15}/> {bookmarked?"Remove bookmark":"Bookmark"}</button>}{own&&<><button type="button" onClick={()=>act(onEdit)}><Pencil size={15}/> Edit</button><button type="button" onClick={()=>act(onDelete)}><Trash2 size={15}/> Delete</button></>}</div></div>;
 }
 export function ConversationSearch({value,onChange}){
  const [open,setOpen]=useState(false);const input=useRef(null);
@@ -55,4 +55,21 @@ export function useComposerEdit(id,uid,messages,field){
 }
 export function EditPreview({onCancel,busy}){
  return <div className="next-edit-preview" role="status"><Pencil size={17}/><div><strong>Editing message</strong><small>Enter to save · Esc to cancel</small></div><button type="button" className="icon-button" disabled={busy} onClick={onCancel} aria-label="Cancel edit"><X size={18}/></button></div>;
+}
+
+export function useMessageBookmarks(uid,kind,id){
+ const key='mirlume-bookmarks:'+uid+':'+kind+':'+id;
+ const [store,setStore]=useState({});
+ let saved=store[key];
+ if(!saved){try{saved=JSON.parse(localStorage.getItem(key)||'[]');if(!Array.isArray(saved))saved=[];}catch{saved=[];}}
+ function toggle(m){if(!id)return;const next=saved.some(x=>x.id===m.id)?saved.filter(x=>x.id!==m.id):[{id:m.id,body:m.body,created_at:m.created_at},...saved].slice(0,100);setStore(prev=>({...prev,[key]:next}));try{localStorage.setItem(key,JSON.stringify(next));}catch{}}
+ return {saved,toggle,has:m=>saved.some(x=>x.id===m.id)};
+}
+export function Bookmarks({bookmarks}){
+ const [open,setOpen]=useState(false);
+ return <div className="next-bookmarks"><button type="button" className="secondary-button" aria-expanded={open} onClick={()=>setOpen(v=>!v)}><Bookmark size={16}/> Saved ({bookmarks.saved.length})</button>{open&&<div className="next-bookmark-list"><small>Private bookmarks · stored on this device</small>{!bookmarks.saved.length&&<p>No saved messages.</p>}{bookmarks.saved.map(m=><div key={m.id}><span>{m.body}</span><button type="button" className="icon-button" aria-label="Remove bookmark" onClick={()=>bookmarks.toggle(m)}><X size={16}/></button></div>)}</div>}</div>;
+}
+export function MessageBody({body}){
+ const parts=String(body||'').split(/(`[^`\n]+`|\*\*[^*\n]+\*\*|https?:\/\/[^\s<>]+)/g);
+ return <>{parts.map((p,i)=>{if(p.startsWith('**')&&p.endsWith('**')&&p.length>4)return <strong key={i}>{p.slice(2,-2)}</strong>;if(p.startsWith('`')&&p.endsWith('`')&&p.length>2)return <code key={i}>{p.slice(1,-1)}</code>;if(/^https?:\/\//.test(p)){try{const u=new URL(p);if(['http:','https:'].includes(u.protocol))return <a key={i} href={u.href} target="_blank" rel="noopener noreferrer">{p}</a>;}catch{}}return p;})}</>;
 }
