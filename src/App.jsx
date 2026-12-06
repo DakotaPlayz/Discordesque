@@ -1,3 +1,6 @@
+import {useConversationDraft,MessageActions,ReplyPreview,useHistorySearch} from './components/ConversationTools.jsx';
+import MessageReactions,{useReactions} from './components/MessageReactions.jsx';
+import AppearanceStudio,{useAppearance,appearanceStyle} from './components/AppearanceStudio.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight, Check, Copy, Hash, LockKeyhole, LogOut, Menu, MessageCircle,
@@ -162,6 +165,10 @@ function ConfirmationScreen({ session, onContinue }) {
 }
 
 function ChatApp({ session }) {
+  const [prefs,setPrefs]=useAppearance(session.user.id);
+  const [home,setHome]=useState(true);
+  const [search,setSearch]=useState('');
+  useEffect(()=>{const handler=e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();setSearch('');setModal('command');}};window.addEventListener('keydown',handler);return()=>window.removeEventListener('keydown',handler);},[]);
   const voice = useVoiceCalls(session.user.id);
   const [profile, setProfile] = useState(null);
   const [dmMode, setDmMode] = useState(false);
@@ -180,12 +187,27 @@ function ChatApp({ session }) {
   const [activeServerId, setActiveServerId] = useState(null);
   const [activeChannelId, setActiveChannelId] = useState(null);
   const [messages, setMessages] = useState([]);
-  const [draft, setDraft] = useState('');
+  const reactions=useReactions('channel',messages,session.user.id);
+  const [draft, setDraft] = useConversationDraft(session.user.id,'channel',activeChannelId);
+  const [messageQuery,setMessageQuery]=useState('');
+  const history=useHistorySearch('messages','channel_id',activeChannelId,messageQuery,messages,'id, channel_id, author_id, body, created_at, reply_to, edited_at, profiles!messages_author_id_fkey(display_name, avatar_path, banner_path, bio, pronouns, status_text, accent_color)');
+  const [reply,setReply]=useState(null);
+  useEffect(()=>setReply(null),[activeChannelId]);
+  async function changeMessage(message,remove=false){
+    const body=remove?null:window.prompt('Edit message',message.body);
+    if(remove&&!window.confirm('Delete this message for everyone?'))return;
+    if(!remove&&(!body?.trim()||body.trim().length>2000))return;
+    const q=supabase.from('messages');
+    const {error}=await (remove?q.delete():q.update({body:body.trim(),edited_at:new Date().toISOString()})).eq('id',message.id).eq('channel_id',activeChannelId).eq('author_id',session.user.id).select('id');
+    if(error){setError(error.message);return;}
+    setMessages(prev=>remove?prev.filter(m=>m.id!==message.id):prev.map(m=>m.id===message.id?{...m,body:body.trim(),edited_at:new Date().toISOString()}:m));
+  }
+  useEffect(()=>setMessageQuery(''),[activeChannelId]);
   const [modal, setModal] = useState('');
   const [modalValue, setModalValue] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
-  const [mobileSidebar, setMobileSidebar] = useState(true);
+  const [mobileSidebar, setMobileSidebar] = useState(false);
   const [copied, setCopied] = useState(false);
   const [loadingMessages, setLoadingMessages] = useState(false);
   const messagesBottom = useRef(null);
@@ -375,7 +397,7 @@ function ChatApp({ session }) {
   const refreshMessages = useCallback(async (channelId) => {
     if (!channelId) { setMessages([]); return; }
     const { data, error: loadError } = await supabase.from('messages')
-      .select('id, channel_id, author_id, body, created_at, profiles!messages_author_id_fkey(display_name, avatar_path, banner_path, bio, pronouns, status_text, accent_color)')
+      .select('id, channel_id, author_id, body, created_at, reply_to, edited_at, profiles!messages_author_id_fkey(display_name, avatar_path, banner_path, bio, pronouns, status_text, accent_color)')
       .eq('channel_id', channelId)
       .order('created_at', { ascending: false })
       .limit(100);
@@ -410,7 +432,7 @@ function ChatApp({ session }) {
     event.preventDefault();
     setMemberContext({x:event.clientX,y:event.clientY,id,title:name});
   };
-  const messageMember=(id)=>{setDmTarget({id,request:Date.now()});setDmMode(true);setMobileSidebar(false);};
+  const messageMember=(id)=>{setHome(false);setDmTarget({id,request:Date.now()});setDmMode(true);setMobileSidebar(false);};
   const menuForMember=({id})=>id===session.user.id
     ? [{label:'View Profile',icon:UserRound,onClick:()=>openPeek(id)}]
     : [
@@ -467,7 +489,7 @@ function ChatApp({ session }) {
     refreshMessages(activeChannelId).finally(() => { if (alive) setLoadingMessages(false); });
     const liveChannel = supabase.channel('channel-' + activeChannelId)
       .on('postgres_changes', {
-        event: 'INSERT',
+        event: '*',
         schema: 'public',
         table: 'messages',
         filter: 'channel_id=eq.' + activeChannelId,
@@ -504,12 +526,12 @@ function ChatApp({ session }) {
         const { data, error: operationError } = await supabase.rpc('create_server', { p_name: modalValue.trim() });
         if (operationError) throw operationError;
         await refreshServers(data);
-        setMobileSidebar(true);
+        setHome(false);setDmMode(false);setMobileSidebar(true);
       } else if (modal === 'join') {
         const { data, error: operationError } = await supabase.rpc('join_server', { p_code: modalValue.trim() });
         if (operationError) throw operationError;
         await refreshServers(data);
-        setMobileSidebar(true);
+        setHome(false);setDmMode(false);setMobileSidebar(true);
       } else if (modal === 'channel') {
         const { data, error: operationError } = await supabase.rpc('create_channel', {
           p_server_id: activeServerId, p_name: modalValue.trim(),
@@ -540,10 +562,10 @@ function ChatApp({ session }) {
     setError('');
     try {
       const { error: sendError } = await supabase.from('messages').insert({
-        channel_id: activeChannelId, author_id: session.user.id, body: text,
+        channel_id: activeChannelId, author_id: session.user.id, body: text, reply_to:reply?.id??null,
       });
       if (sendError) throw sendError;
-      setDraft('');
+      setDraft('');setReply(null);
       await refreshMessages(activeChannelId);
     } catch (sendError) {
       setError(sendError.message || 'Could not send your message.');
@@ -563,6 +585,7 @@ function ChatApp({ session }) {
   }
 
   function selectServer(id) {
+    setHome(false);
     setDmMode(false);
     setActiveServerId(id);
     setMobileSidebar(true);
@@ -584,9 +607,12 @@ function ChatApp({ session }) {
   };
 
   return (
-    <div className={'app-shell' + (mobileSidebar ? ' show-sidebar' : '')}>
+    <div style={appearanceStyle(prefs)} className={'app-shell next-shell'+(prefs.motion?'':' next-still')+(prefs.bubbles?' next-bubbles':'') + (mobileSidebar ? ' show-sidebar' : '')}>
       <nav className="server-rail" aria-label="Servers">
-        <button type="button" className={'rail-brand rail-home' + (dmMode ? ' selected' : '')} title="Direct messages" aria-label="Direct messages" onClick={() => { setDmMode(true); setMobileSidebar(true); setError(''); }}><Brand compact /></button>
+        <button type="button" className={'rail-brand rail-home' + (dmMode ? ' selected' : '')} title="Direct messages" aria-label="Direct messages" onClick={() => { setHome(false); setDmMode(true); setMobileSidebar(true); setError(''); }}><Brand compact /></button>
+        <button className="server-bubble" title="Home dashboard" aria-label="Home dashboard" onClick={()=>{setHome(true);setMobileSidebar(false);}}>⌂</button>
+        <button className="server-bubble" title="Search (Ctrl+K)" aria-label="Search" onClick={()=>{setSearch('');setModal('command');}}>⌕</button>
+        <button className="server-bubble" title="Appearance Studio" aria-label="Appearance Studio" onClick={()=>setModal('appearance')}>✦</button>
         <div className="rail-rule" />
         <div className="server-list">
           {sortedServers.map((item) => (
@@ -601,7 +627,7 @@ function ChatApp({ session }) {
       </nav>
       {serverContext&&<ContextMenu menu={serverContext} onClose={closeServerContext} items={menuForServer(serverContext.item)}/>}
       {memberContext&&<ContextMenu menu={memberContext} onClose={()=>setMemberContext(null)} items={menuForMember(memberContext)}/>}
-      {dmMode ? <DirectMessages session={session} servers={servers} displayName={currentName}
+      {home ? <main className="next-home"><button className="secondary-button" onClick={()=>{setHome(false);setMobileSidebar(true);}}>Browse spaces</button><h1>Welcome, {currentName}.</h1><p>Your people. Your spaces. Your Mirlume.</p><div className="next-home-grid"><section hidden={!prefs.homeCards.includes('Conversations')} style={{order:prefs.homeCards.indexOf('Conversations')}} className="next-card"><h2>Conversations</h2><button className="primary-button" onClick={()=>{setHome(false);setDmMode(true);setMobileSidebar(true);}}>Open direct messages</button></section><section hidden={!prefs.homeCards.includes('Your communities')} style={{order:prefs.homeCards.indexOf('Your communities')}} className="next-card"><h2>Your communities</h2>{servers.map(item=><button key={item.id} className="secondary-button" onClick={()=>selectServer(item.id)}>{item.name}</button>)}<div><button className="secondary-button" onClick={()=>openDialog('create')}>Create</button><button className="secondary-button" onClick={()=>openDialog('join')}>Join</button></div></section><section hidden={!prefs.homeCards.includes('Make it yours')} style={{order:prefs.homeCards.indexOf('Make it yours')}} className="next-card"><h2>Make it yours</h2><button className="primary-button" onClick={()=>setModal('appearance')}>Appearance Studio</button><button className="secondary-button" onClick={()=>openDialog('identity')}>Edit profile</button></section></div></main> : dmMode ? <DirectMessages session={session} servers={servers} displayName={currentName}
         openProfile={() => openDialog('identity')} profile={profile} sidebarOpen={mobileSidebar}
         setSidebarOpen={setMobileSidebar} targetPeer={dmTarget} voice={voice}/> : <>
       <aside className="channel-sidebar">
@@ -639,18 +665,20 @@ function ChatApp({ session }) {
           <span className="header-divider" /><span className="header-description">{server ? server.name : 'Your private hangout'}</span>
           {server && <button title="Invite friends" aria-label="Invite friends" className="icon-button invite-header" onClick={() => openDialog('invite')}><UsersRound size={20} /></button>}
         </header>
-        <div className="message-scroll">
+        {channel&&<div className="next-message-search"><input aria-label="Search conversation history" placeholder="Search conversation history…" value={messageQuery} onChange={e=>setMessageQuery(e.target.value)}/>{messageQuery&&<button type="button" className="secondary-button" onClick={()=>setMessageQuery('')}>Clear</button>}</div>}
+      <div className="message-scroll">
           {!channel ? (
             <div className="empty-chat"><div className="empty-chat-icon"><MessageCircle size={39} /></div><h1>Your conversations, your way.</h1><p>Create or join a private space to start chatting across phones and PCs.</p><div className="empty-actions"><button className="primary-button" onClick={() => openDialog('create')}>Create a space <Plus size={17} /></button><button className="secondary-button" onClick={() => openDialog('join')}>Join a space</button></div></div>
           ) : (
             <div className="message-inner">
               <div className="channel-intro"><div className="channel-intro-icon"><Hash size={30} /></div><h1>Welcome to #{channel.name}!</h1><p>This is the beginning of the <strong>#{channel.name}</strong> channel.</p></div>
               {loadingMessages && <p className="loading-text">Loading messages...</p>}
-              {messages.map((message, index) => {
+              {history.loading&&<p>Searching history…</p>}{history.error&&<p role="alert">{history.error}</p>}{messageQuery.trim()&&!history.loading&&!history.error&&!history.rows.length&&<p className="next-search-empty">No matching messages.</p>}
+              {history.rows.map((message, index) => {
                 const member = memberProfiles[message.author_id];
                 const who = member?.nickname || message.profiles?.display_name || (message.author_id === session.user.id ? currentName : 'Member');
                 const avatarPath = member?.server_avatar_path || message.profiles?.avatar_path;
-                const prev = messages[index - 1];
+                const prev = messageQuery.trim()?null:messages[index - 1];
                 const dayChanged = !prev || new Date(prev.created_at).toDateString() !== new Date(message.created_at).toDateString();
                 const compact = !dayChanged && prev?.author_id === message.author_id &&
                   (new Date(message.created_at) - new Date(prev.created_at)) < 5 * 60 * 1000;
@@ -660,7 +688,7 @@ function ChatApp({ session }) {
                     <article className={'message' + (compact ? ' compact' : '')}>
                       {compact ? <span className="compact-time">{timeOf(message.created_at)}</span> :
                         <button type="button" className="message-profile-trigger" onContextMenu={e=>openMemberMenu(e,message.author_id,who)} onClick={()=>openPeek(message.author_id)}><PersonAvatar name={who} path={avatarPath} color={message.profiles?.accent_color} own={message.author_id===session.user.id}/></button>}
-                      <div className="message-content">{!compact && <div className="message-meta"><button type="button" className="message-user-link" onContextMenu={e=>openMemberMenu(e,message.author_id,who)} onClick={()=>openPeek(message.author_id)}>{who}</button><time>{timeOf(message.created_at)}</time></div>}<div className="message-body">{message.body}</div></div>
+                      <div className="message-content">{!compact && <div className="message-meta"><button type="button" className="message-user-link" onContextMenu={e=>openMemberMenu(e,message.author_id,who)} onClick={()=>openPeek(message.author_id)}>{who}</button><time>{timeOf(message.created_at)}</time></div>}{message.reply_to&&<div className="next-quote">{messages.find(x=>String(x.id)===String(message.reply_to))?.body||'Earlier message'}</div>}<div className="message-body">{message.body}{message.edited_at&&<small> (edited)</small>}</div><MessageActions message={message} own={message.author_id===session.user.id} onReply={setReply} onEdit={x=>changeMessage(x)} onDelete={x=>changeMessage(x,true)}/><MessageReactions id={message.id} reactions={reactions}/></div>
                     </article>
                   </div>
                 );
@@ -671,10 +699,11 @@ function ChatApp({ session }) {
           )}
         </div>
         {error && <div className="error-banner" role="alert">{error}<button aria-label="Dismiss error" onClick={() => setError('')}><X size={16} /></button></div>}
-        {channel && <form className="composer-area" onSubmit={sendMessage}><div className="composer"><ChannelUpload key={channel.id} session={session} server={server} channel={channel} /><textarea value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={2000} rows={1} placeholder={'Message #' + channel.name} aria-label="Message" onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); sendMessage(); } }} /><button type="submit" className="send-button" aria-label="Send message" disabled={!draft.trim() || pending}><Send size={19} /></button></div><p className="composer-tip">Enter to send · Shift+Enter for a new line</p></form>}
+        {channel && <form className="composer-area" onSubmit={sendMessage}><ReplyPreview reply={reply} onCancel={()=>setReply(null)}/><div className="composer"><ChannelUpload key={channel.id} session={session} server={server} channel={channel} /><textarea value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={2000} rows={1} placeholder={'Message #' + channel.name} aria-label="Message" onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); sendMessage(); } }} /><button type="submit" className="send-button" aria-label="Send message" disabled={!draft.trim() || pending}><Send size={19} /></button></div><p className="composer-tip">Enter to send · Shift+Enter for a new line</p></form>}
       </main>
       </>}
 
+      <nav className="next-mobile-nav" aria-label="Main navigation"><button onClick={()=>{setHome(true);setMobileSidebar(false);}}>Home</button><button onClick={()=>{setHome(false);setDmMode(true);setMobileSidebar(true);}}>Messages</button><button onClick={()=>{setHome(false);setDmMode(false);setMobileSidebar(true);}}>Spaces</button><button onClick={()=>setModal('appearance')}>Appearance</button></nav>
       <VoiceCallPanel voice={voice}/>
       {peek && <ProfilePeek person={peek} onClose={()=>setPeek(null)}/>}
       {deleteTarget && <Dialog title="Delete server?" onClose={() => { if (!deletingServerRef.current) { setDeleteTarget(null); setDeleteError(''); } }}>
@@ -692,8 +721,8 @@ function ChatApp({ session }) {
           </div>
         </div>
       </Dialog>}
-      {modal && <Dialog title={modal==='identity'?'Personalize your Mirlume experience':dialogTitle[modal]} onClose={() => setModal('')}>
-        {modal === 'identity' ? (
+      {modal && <Dialog title={modal==='appearance'?'Appearance Studio':modal==='command'?'Find your way':modal==='identity'?'Personalize your Mirlume experience':dialogTitle[modal]} onClose={() => setModal('')}>
+        {modal==='appearance'?<AppearanceStudio prefs={prefs} setPrefs={setPrefs}/>:modal==='command'?<div className="next-studio"><input autoFocus className="next-search" aria-label="Search spaces and actions" placeholder="Find a space or action" value={search} onChange={e=>setSearch(e.target.value)}/><div className="next-results">{[{name:'Home dashboard',run:()=>{setHome(true);setMobileSidebar(false);}}, {name:'Direct messages',run:()=>{setHome(false);setDmMode(true);setMobileSidebar(true);}}, {name:'Appearance Studio',run:()=>setModal('appearance')}, ...servers.map(item=>({name:item.name,run:()=>selectServer(item.id)}))].filter(item=>item.name.toLowerCase().includes(search.toLowerCase())).map(item=><button key={item.name} className="secondary-button" onClick={()=>{setModal('');item.run();}}>{item.name}</button>)}</div></div>:modal === 'identity' ? (
           <IdentityStudio session={session} profile={profile} server={server} isOwner={isOwner}
             onClose={()=>setModal('')}
             onSaved={async next=>{if(next)setProfile(next);await refreshServers();await refreshMemberProfiles();if(activeChannelId)await refreshMessages(activeChannelId);}}/>

@@ -129,14 +129,14 @@ export function IdentityStudio({session,profile,server,isOwner,onSaved,onClose})
     }catch(e){setError(e.message||String(e));}finally{setBusy(false);}
   }
   return <div className="identity-studio">
-    <div className="identity-tabs" role="tablist" aria-label="Identity settings">
-      <button type="button" onClick={()=>{setTab('account');setSaved(false);}} className={tab==='account'?'active':''}><UserRound size={16}/> Your profile</button>
-      {server&&<button type="button" onClick={()=>{setTab('serverProfile');setSaved(false);}} className={tab==='serverProfile'?'active':''}><Palette size={16}/> Server profile</button>}
-      {server&&isOwner&&<button type="button" onClick={()=>{setTab('serverBrand');setSaved(false);}} className={tab==='serverBrand'?'active':''}><Server size={16}/> Server appearance</button>}
+    <div className="identity-tabs" role="group" aria-label="Identity settings">
+      <button type="button" onClick={()=>{setTab('account');setSaved(false);setError('');}} disabled={busy} className={tab==='account'?'active':''}><UserRound size={16}/> Your profile</button>
+      {server&&<button type="button" onClick={()=>{setTab('serverProfile');setSaved(false);setError('');}} disabled={busy} className={tab==='serverProfile'?'active':''}><Palette size={16}/> Server profile</button>}
+      {server&&isOwner&&<button type="button" onClick={()=>{setTab('serverBrand');setSaved(false);setError('');}} disabled={busy} className={tab==='serverBrand'?'active':''}><Server size={16}/> Server appearance</button>}
     </div>
     <form onSubmit={save} className="identity-form">
       {tab==='account'&&<>
-        <div className="identity-showcase" style={{'--identity-color':safeColor(draft.accent_color)}}>
+        <div className="identity-account-layout"><div className="identity-preview-column"><div className="identity-showcase" style={{'--identity-color':safeColor(draft.accent_color)}}>
           <div className="identity-banner">
             <MediaImage path={draft.banner_path} className="identity-banner-img" alt="Your banner" />
           </div>
@@ -149,13 +149,13 @@ export function IdentityStudio({session,profile,server,isOwner,onSaved,onClose})
           <ImageChooser title="Profile photo" description="Up to 5 MB" kind="avatar" value={images.avatar} onChange={f=>setImages(d=>({...d,avatar:f}))}/>
           <ImageChooser title="Profile banner" description="Up to 10 MB" kind="banner" value={images.banner} onChange={f=>setImages(d=>({...d,banner:f}))}/>
         </div>
-        <label>DISPLAY NAME<input value={draft.display_name} maxLength={32} required onChange={e=>setD('display_name',e.target.value)}/></label>
-        <label>ABOUT ME<textarea value={draft.bio} maxLength={500} rows={3} placeholder="Tell your friends about yourself..." onChange={e=>setD('bio',e.target.value)}/></label>
+        </div><div className="identity-fields"><label>Display name<input value={draft.display_name} maxLength={32} required onChange={e=>setD('display_name',e.target.value)}/></label>
+        <label>About me<textarea value={draft.bio} maxLength={500} rows={3} placeholder="Tell your friends about yourself..." onChange={e=>setD('bio',e.target.value)}/></label>
         <div className="identity-form-grid">
-          <label>STATUS<input value={draft.status_text} maxLength={100} placeholder="What's happening?" onChange={e=>setD('status_text',e.target.value)}/></label>
-          <label>PRONOUNS<input value={draft.pronouns} maxLength={40} onChange={e=>setD('pronouns',e.target.value)}/></label>
+          <label>Status<input value={draft.status_text} maxLength={100} placeholder="What's happening?" onChange={e=>setD('status_text',e.target.value)}/></label>
+          <label>Pronouns<input value={draft.pronouns} maxLength={40} onChange={e=>setD('pronouns',e.target.value)}/></label>
         </div>
-        <label>YOUR ACCENT COLOR<input type="color" value={safeColor(draft.accent_color)} onChange={e=>setD('accent_color',e.target.value)}/></label>
+        <label>Accent color<input type="color" value={safeColor(draft.accent_color)} onChange={e=>setD('accent_color',e.target.value)}/></label></div></div>
       </>}
       {tab==='serverProfile'&&server&&<>
         <div className="identity-server-preview"><PersonAvatar name={nick||draft.display_name} path={serverAvatar||draft.avatar_path} className="identity-large-avatar"/><div><strong>{nick||draft.display_name}</strong><small>Only in {server.name}</small></div></div>
@@ -172,8 +172,8 @@ export function IdentityStudio({session,profile,server,isOwner,onSaved,onClose})
         <label>SERVER DESCRIPTION<textarea rows={4} value={serverDraft.description} maxLength={500} onChange={e=>setS('description',e.target.value)}/></label>
       </>}
       <div className="identity-actions">
-        <span>{saved?<><Check size={16}/> Saved!</>:error?<><AlertTriangle size={16}/>{error}</>:<><ShieldCheck size={15}/> Images are visible only to authorized contacts.</>}</span>
-        <button className="primary-button" type="submit" disabled={busy}><Save size={17}/>{busy?'Saving...':'Save changes'}</button>
+        <span role="status">{saved?<><Check size={16}/> Saved!</>:error?<><AlertTriangle size={16}/>{error}</>:<><ShieldCheck size={15}/> Images are visible only to authorized contacts.</>}</span>
+        <button className="secondary-button" type="button" disabled={busy} onClick={onClose}>Close</button><button className="primary-button" type="submit" disabled={busy}><Save size={17}/>{busy?'Saving...':'Save changes'}</button>
       </div>
     </form>
   </div>;

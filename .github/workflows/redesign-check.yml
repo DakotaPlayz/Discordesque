@@ -1,0 +1,23 @@
+name: Redesign verification
+on:
+  push:
+    branches: ['redesign/next-generation']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mirlume-redesign-web
+          path: dist

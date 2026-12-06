@@ -1,3 +1,5 @@
+import {useConversationDraft,MessageActions,ReplyPreview,useHistorySearch} from './ConversationTools.jsx';
+import MessageReactions,{useReactions} from './MessageReactions.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft, ArrowRight, CheckCheck, Edit3, LogOut, Menu, MessageCircle,
@@ -33,7 +35,22 @@ export default function DirectMessages({ session, servers, displayName, profile,
   const [peek,setPeek] = useState(null);
   const [activeId, setActiveId] = useState(null);
   const [messages, setMessages] = useState([]);
-  const [text, setText] = useState('');
+  const reactions=useReactions('dm',messages,session.user.id);
+  const [text, setText] = useConversationDraft(session.user.id,'dm',activeId);
+  const [messageQuery,setMessageQuery]=useState('');
+  const history=useHistorySearch('direct_messages','conversation_id',activeId,messageQuery,messages,'id,conversation_id,author_id,body,created_at,reply_to,edited_at');
+  const [reply,setReply]=useState(null);
+  useEffect(()=>setReply(null),[activeId]);
+  async function changeMessage(message,remove=false){
+    const body=remove?null:window.prompt('Edit message',message.body);
+    if(remove&&!window.confirm('Delete this message for everyone?'))return;
+    if(!remove&&(!body?.trim()||body.trim().length>2000))return;
+    const q=supabase.from('direct_messages');
+    const {error}=await (remove?q.delete():q.update({body:body.trim(),edited_at:new Date().toISOString()})).eq('id',message.id).eq('conversation_id',activeId).eq('author_id',session.user.id).select('id');
+    if(error){setError(error.message);return;}
+    setMessages(prev=>remove?prev.filter(m=>m.id!==message.id):prev.map(m=>m.id===message.id?{...m,body:body.trim(),edited_at:new Date().toISOString()}:m));
+  }
+  useEffect(()=>setMessageQuery(''),[activeId]);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -193,7 +210,7 @@ export default function DirectMessages({ session, servers, displayName, profile,
     let live = true;
     const refresh = async () => {
       const { data, error: dbError } = await supabase.from('direct_messages')
-        .select('id,conversation_id,author_id,body,created_at')
+        .select('id,conversation_id,author_id,body,created_at,reply_to,edited_at')
         .eq('conversation_id', activeId)
         .order('created_at', { ascending: false }).limit(100);
       if (!live) return;
@@ -202,13 +219,12 @@ export default function DirectMessages({ session, servers, displayName, profile,
       setLoading(false);
     };
     setMessages([]);
-    setText('');
     setError('');
     setLoading(true);
     refresh();
     const realtime = supabase.channel('dm-messages-' + activeId)
       .on('postgres_changes', {
-        schema: 'public', table: 'direct_messages', event: 'INSERT',
+        schema: 'public', table: 'direct_messages', event: '*',
         filter: 'conversation_id=eq.' + activeId,
       }, () => refresh()).subscribe();
     return () => { live = false; supabase.removeChannel(realtime); };
@@ -277,11 +293,11 @@ export default function DirectMessages({ session, servers, displayName, profile,
     setBusy(true); setError('');
     try {
       const { error: dbError } = await supabase.from('direct_messages')
-        .insert({ conversation_id: activeId, author_id: uid, body });
+        .insert({ conversation_id: activeId, author_id: uid, body, reply_to:reply?.id??null });
       if (dbError) throw dbError;
-      setText('');
+      setText('');setReply(null);
       const { data } = await supabase.from('direct_messages')
-        .select('id,conversation_id,author_id,body,created_at')
+        .select('id,conversation_id,author_id,body,created_at,reply_to,edited_at')
         .eq('conversation_id', activeId).order('created_at', { ascending: false }).limit(100);
       if (data && activeIdRef.current === activeId) setMessages(data.reverse());
     } catch (err) { setError(err.message || 'Message was not sent'); }
@@ -331,6 +347,7 @@ export default function DirectMessages({ session, servers, displayName, profile,
           : <><MessageCircle className="header-hash" size={21}/><strong>Direct Messages</strong><span className="header-description">A quieter place to connect</span></>}
         <div className="chat-header-right">{active && <button type="button" className="icon-button" aria-label="Start voice call" title="Start voice call" disabled={Boolean(voice?.call) || Boolean(preferences[activeId]?.blocked)} onClick={() => voice?.startCall(activeId, activePerson, peerName)}><Phone size={20}/></button>}<ShieldCheck size={16}/> Private</div>
       </header>
+      {active&&<div className="next-message-search"><input aria-label="Search conversation history" placeholder="Search conversation history…" value={messageQuery} onChange={e=>setMessageQuery(e.target.value)}/>{messageQuery&&<button type="button" className="secondary-button" onClick={()=>setMessageQuery('')}>Clear</button>}</div>}
       <div className="message-scroll">
         {friendsView ? <FriendsPanel session={session} onMessage={begin}/> : !active ? <div className="empty-chat dm-hero">
           <div className="empty-chat-icon"><MessageCircle size={40}/></div>
@@ -346,8 +363,9 @@ export default function DirectMessages({ session, servers, displayName, profile,
             <p>This is the start of your private conversation. Say hello!</p>
           </div>
           {loading && <p className="loading-text">Loading messages…</p>}
-          {messages.map((msg, index) => {
-            const previous = messages[index - 1];
+          {history.loading&&<p>Searching history…</p>}{history.error&&<p role="alert">{history.error}</p>}{messageQuery.trim()&&!history.loading&&!history.error&&!history.rows.length&&<p className="next-search-empty">No matching messages.</p>}
+              {history.rows.map((msg, index) => {
+            const previous = messageQuery.trim()?null:messages[index - 1];
             const dayChange = !previous || new Date(previous.created_at).toDateString() !== new Date(msg.created_at).toDateString();
             const compact = !dayChange && previous?.author_id === msg.author_id &&
               (new Date(msg.created_at) - new Date(previous.created_at)) < 300000;
@@ -359,7 +377,7 @@ export default function DirectMessages({ session, servers, displayName, profile,
                 {compact ? <span className="compact-time">{formatTime(msg.created_at)}</span> : <button type="button" className="message-profile-trigger" onClick={()=>setPeek(isMine?profile:(peerMap[activePerson]||null))}><InitialAvatar name={name} own={isMine} size="small" path={isMine?profile?.avatar_path:peerMap[activePerson]?.avatar_path}/></button>}
                 <div className="message-content">
                   {!compact && <div className="message-meta"><button type="button" className="message-user-link" onClick={()=>setPeek(isMine?profile:(peerMap[activePerson]||null))}>{name}</button><time>{formatTime(msg.created_at)}</time></div>}
-                  <div className="message-body">{msg.body}</div>
+                  {msg.reply_to&&<div className="next-quote">{messages.find(x=>String(x.id)===String(msg.reply_to))?.body||'Earlier message'}</div>}<div className="message-body">{msg.body}{msg.edited_at&&<small> (edited)</small>}</div><MessageActions message={msg} own={msg.author_id===session.user.id} onReply={setReply} onEdit={x=>changeMessage(x)} onDelete={x=>changeMessage(x,true)}/><MessageReactions id={msg.id} reactions={reactions}/>
                 </div>
               </article>
             </div>;
@@ -369,7 +387,7 @@ export default function DirectMessages({ session, servers, displayName, profile,
         </div>}
       </div>
       {error && !picker && <div className="error-banner" role="alert">{error}<button type="button" aria-label="Dismiss error" onClick={() => setError('')}><X size={16}/></button></div>}
-      {active && <form className="composer-area" onSubmit={send}>
+      {active && <form className="composer-area" onSubmit={send}><ReplyPreview reply={reply} onCancel={()=>setReply(null)}/>
         <div className="composer dm-composer">
           {HOSTED_FILES_ENABLED ? <HostedDmFiles key={activeId} session={session} conversationId={activeId} peerName={peerName}/> : <FileTransfers key={activeId} session={session} conversationId={activeId} peerId={activePerson} peerName={peerName}/>}
           <textarea rows={1} maxLength={2000} placeholder={'Message @' + peerName} aria-label="Direct message"

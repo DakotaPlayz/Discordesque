@@ -74,6 +74,10 @@ async function drain(channel) {
 export default function FileTransfers({session, conversationId, peerId, peerName}) {
   const self=session.user.id;
   const [transfers,setTransfers]=useState([]);
+  const hiddenKey='mirlume-hidden-transfers:'+self;
+  const [hidden,setHidden]=useState(()=>{try{return JSON.parse(localStorage.getItem(hiddenKey)||'[]');}catch{return [];}});
+  function dismissTransfer(id){setHidden(prev=>{const next=[...new Set([...prev,id])];try{localStorage.setItem(hiddenKey,JSON.stringify(next));}catch{}return next;});}
+  const visibleTransfers=transfers.filter(item=>!hidden.includes(item.id)&&!['cancelled','failed','rejected'].includes(item.transfer_status)&&!(item.transfer_status==='waiting'&&Date.now()-new Date(item.created_at).getTime()>86400000));
   const [busy,setBusy]=useState(false);
   const [progress,setProgress]=useState(0);
   const [status,setStatus]=useState('');
@@ -87,7 +91,7 @@ export default function FileTransfers({session, conversationId, peerId, peerName
 
   const finish=useCallback(async(id,outcome)=>{
     const {error:e}=await supabase.rpc('finish_mirlume_dm_transfer',{p_transfer_id:id,p_outcome:outcome});
-    if(e) console.warn('Transfer status:',e.message);
+    if(e) throw e;
   },[]);
   const signal=useCallback(async(id,to,kind,payload={})=>{
     const {error:e}=await supabase.from('transfer_signals').insert({
@@ -312,8 +316,8 @@ export default function FileTransfers({session, conversationId, peerId, peerName
       disabled={busy} onClick={()=>pick.current?.click()}>
       <Paperclip size={20}/>
     </button>
-    {transfers.length>0&&document.getElementById('dm-file-panel-'+conversationId)&&createPortal(<div className="dm-file-history" aria-label="DM shared files">
-      {transfers.map(item=><div className="dm-file-tile" key={item.id}>
+    {visibleTransfers.length>0&&document.getElementById('dm-file-panel-'+conversationId)&&createPortal(<div className="dm-file-history" aria-label="DM shared files">
+      {visibleTransfers.map(item=><div className="dm-file-tile" key={item.id}>
         <div className="dm-file-symbol"><FileUp size={18}/></div>
         <div className="dm-file-description">
           <strong title={item.filename}>{item.filename}</strong>
@@ -323,6 +327,7 @@ export default function FileTransfers({session, conversationId, peerId, peerName
           ?<button type="button" onClick={()=>downloadFile(item)} disabled={busy}
               className="dm-file-download" aria-label={'Download '+item.filename}><Download size={16}/> Download</button>
           :<span className="dm-file-status">{item.transfer_status==='completed'?<Check size={14}/>:null}{item.transfer_status}</span>}
+        <button type="button" className="icon-button" aria-label={'Hide '+item.filename} title="Hide from this device" onClick={()=>dismissTransfer(item.id)}><X size={15}/></button>
       </div>)}
     </div>,document.getElementById('dm-file-panel-'+conversationId))}
     {(busy||status||error)&&<div className="dm-transfer-state" role="status">
