@@ -6,6 +6,9 @@ import {Check,ChevronRight} from 'lucide-react';
 // Items: {label,icon,checked,danger,disabled,onClick,submenu,divider,description}.
 export default function ContextMenu({menu,onClose,items=[]}) {
   const [sub,setSub]=useState(-1);
+  const [mobile,setMobile]=useState(()=>window.matchMedia('(max-width:700px)').matches);
+  const [position,setPosition]=useState(null);
+  useEffect(()=>{const mq=window.matchMedia('(max-width:700px)');const change=()=>setMobile(mq.matches);mq.addEventListener('change',change);return()=>mq.removeEventListener('change',change);},[]);
   const ref=useRef(null);
   useEffect(()=>{
     if(!menu)return;
@@ -21,6 +24,7 @@ export default function ContextMenu({menu,onClose,items=[]}) {
       window.removeEventListener('scroll',closeScroll,true);
     };
   },[menu,onClose]);
+  useEffect(()=>{if(!menu||mobile)return;const place=()=>{const el=ref.current;if(!el)return;const rect=el.getBoundingClientRect();setPosition({left:Math.max(8,Math.min(menu.x||0,window.innerWidth-rect.width-8)),top:Math.max(8,Math.min(menu.y||0,window.innerHeight-rect.height-8))});};place();window.addEventListener('resize',place);return()=>window.removeEventListener('resize',place);},[menu,mobile,sub]);
   if(!menu)return null;
   const x=Math.max(8,Math.min(menu.x||0,window.innerWidth-300));
   const y=Math.max(8,Math.min(menu.y||0,window.innerHeight-410));
@@ -37,7 +41,7 @@ export default function ContextMenu({menu,onClose,items=[]}) {
         aria-checked={item.checked!==undefined?Boolean(item.checked):undefined}
         className={'mctx-item'+(item.danger?' danger':'')+(item.disabled?' unavailable':'')+(sub===i&&!child?' submenu-active':'')}
         disabled={item.disabled} title={item.disabled?item.description:undefined}
-        onMouseEnter={()=>{if(!child)setSub(i);}}
+        onMouseEnter={()=>{if(!child&&!mobile)setSub(i);}}
         onClick={()=>item.submenu?(setSub(s=>s===i?-1:i)):select(item)}>
         {Icon&&<Icon size={17} strokeWidth={1.9} aria-hidden="true"/>}
         <span className="mctx-label"><span>{item.label}</span>{item.description&&!item.disabled&&<small>{item.description}</small>}</span>
@@ -47,8 +51,8 @@ export default function ContextMenu({menu,onClose,items=[]}) {
       {!child&&item.submenu&&sub===i&&<div className="mctx-submenu" role="menu" aria-label={item.label}>{renderList(item.submenu,true)}</div>}
     </div>;
   });
-  return createPortal(<div className="mctx-panel" style={{left:x,top:y}} role="menu" aria-label={menu.title||'Actions'} ref={ref}>
-    {menu.title&&<div className="mctx-title">{menu.title}</div>}
+  return createPortal(<>{mobile&&<div className="mctx-mobile-backdrop" aria-hidden="true" onClick={onClose}/>}<div className={'mctx-panel'+(mobile?' mctx-mobile-sheet':' mctx-desktop-clamped')} style={mobile?undefined:(position||{left:x,top:y})} role="menu" aria-label={menu.title||'Actions'} ref={ref}>
+    {mobile&&<div className="mctx-sheet-heading"><span>{menu.title||'Actions'}</span><button type="button" aria-label="Close menu" onClick={onClose}>×</button></div>}{!mobile&&menu.title&&<div className="mctx-title">{menu.title}</div>}
     {renderList(items)}
-  </div>,document.body);
+  </div></>,document.body);
 }

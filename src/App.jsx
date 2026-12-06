@@ -695,7 +695,7 @@ function ChatApp({ session }) {
         <div className="server-header"><div className="server-heading-text"><strong>{server?.name || 'Your spaces'}</strong>{server?.description&&<small>{server.description}</small>}</div><div className="server-header-actions">{isOwner && <button type="button" className="icon-button server-header-delete" title="Delete server" aria-label="Delete server" onClick={() => requestDeleteServer(server)}><Trash2 size={19}/></button>}<button className="icon-button" title="Server invitation" aria-label="Server invitation" onClick={() => openDialog(server ? 'invite' : 'join')}><UsersRound size={19} /></button></div></div>
         {server ? (
           <>
-            <div className="server-showcase">
+            <div className="community-sidebar-scroll"><div className="server-showcase">
               <div className="server-showcase-banner">
                 <MediaImage bucket="mirlume-server-media" path={server.banner_path} alt="Server banner" className="server-banner-image"/>
               </div>
@@ -709,7 +709,7 @@ function ChatApp({ session }) {
             {!welcome.seen.includes(server.id)&&<CommunityWelcome server={server} onDismiss={()=>welcome.dismiss(server.id)}/>}<CommunityChannels key={server.id} uid={session.user.id} server={server} channels={channels} activeId={activeChannelId} onSelect={selectChannel}/>
             <div className="section-heading"><span>VOICE CHANNELS</span></div><button type="button" className={'channel-item'+(communityVoice.room?.sid===server.id?' selected':'')} disabled={Boolean(voice.call)||Boolean(communityVoice.room&&communityVoice.room.sid!==server.id)} onClick={()=>communityVoice.room?.sid===server.id?communityVoice.leave():communityVoice.join(server.id,server.name)}><Volume2 size={20}/><span>General voice</span>{communityVoice.room?.sid===server.id&&<small>{communityVoice.members.length}</small>}</button>
             <div className="sidebar-spacer" />
-            <button className="invite-card" onClick={() => openDialog('invite')}><UsersRound size={20} /><span>Invite friends<small>Share a private invite code</small></span><ArrowRight size={16} /></button>
+            <button className="invite-card" onClick={() => openDialog('invite')}><UsersRound size={20} /><span>Invite friends<small>Share a private invite code</small></span><ArrowRight size={16} /></button></div>
           </>
         ) : (
           <div className="sidebar-empty"><Sparkles size={26} /><p>Make a space for your crew, or enter their invite code.</p><button className="mini-primary" onClick={() => openDialog('create')}>Create space</button><button className="subtle-link" onClick={() => openDialog('join')}>Join with a code</button></div>
