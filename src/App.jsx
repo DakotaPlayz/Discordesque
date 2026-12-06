@@ -1,5 +1,5 @@
 import {Home,MessageSquare,Layers,Palette} from 'lucide-react';
-import {useConversationDraft,MessageActions,ReplyPreview,useHistorySearch,ConversationSearch} from './components/ConversationTools.jsx';
+import {useConversationDraft,useComposerEdit,EditPreview,MessageActions,ReplyPreview,useHistorySearch,ConversationSearch} from './components/ConversationTools.jsx';
 import MessageReactions,{useReactions} from './components/MessageReactions.jsx';
 import AppearanceStudio,{useAppearance,appearanceStyle} from './components/AppearanceStudio.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -195,14 +195,28 @@ function ChatApp({ session }) {
   const history=useHistorySearch('messages','channel_id',activeChannelId,messageQuery,messages,'id, channel_id, author_id, body, created_at, reply_to, edited_at, profiles!messages_author_id_fkey(display_name, avatar_path, banner_path, bio, pronouns, status_text, accent_color)');
   const [reply,setReply]=useState(null);
   useEffect(()=>setReply(null),[activeChannelId]);
+  const composerEdit=useComposerEdit(activeChannelId,session.user.id,messages,'channel_id');
   async function changeMessage(message,remove=false){
-    const body=remove?null:window.prompt('Edit message',message.body);
-    if(remove&&!window.confirm('Delete this message for everyone?'))return;
-    if(!remove&&(!body?.trim()||body.trim().length>2000))return;
-    const q=supabase.from('messages');
-    const {error}=await (remove?q.delete():q.update({body:body.trim(),edited_at:new Date().toISOString()})).eq('id',message.id).eq('channel_id',activeChannelId).eq('author_id',session.user.id).select('id');
-    if(error){setError(error.message);return;}
-    setMessages(prev=>remove?prev.filter(m=>m.id!==message.id):prev.map(m=>m.id===message.id?{...m,body:body.trim(),edited_at:new Date().toISOString()}:m));
+    if(message.author_id!==session.user.id||message.channel_id!==activeChannelId||pending)return;
+    if(!remove){composerEdit.start(message);return;}
+    if(!window.confirm('Delete this message for everyone?'))return;
+    const {data,error}=await supabase.from('messages').delete().eq('id',message.id).eq('channel_id',activeChannelId).eq('author_id',session.user.id).select('id');
+    if(error||!data?.length){setError(error?.message||'Message could not be deleted.');return;}
+    setMessages(prev=>prev.filter(m=>m.id!==message.id));
+    if(composerEdit.edit?.id===message.id)composerEdit.cancel();
+  }
+  async function saveComposerEdit(){
+    const edit=composerEdit.edit;
+    if(!edit||pending||!edit.body.trim()||edit.body.trim().length>2000)return;
+    setPending(true);setError('');
+    try{
+      const {data,error}=await supabase.from('messages').update({body:edit.body.trim(),edited_at:new Date().toISOString()}).eq('id',edit.id).eq('channel_id',edit.scope).eq('author_id',session.user.id).select('id,body,edited_at').single();
+      if(error)throw error;
+      setMessages(prev=>prev.map(m=>m.id===data.id?{...m,...data}:m));
+      composerEdit.cancel();
+      setMessageQuery('');
+    }catch(e){setError(e.message||'Could not save your edit.');}
+    finally{setPending(false);}
   }
   useEffect(()=>setMessageQuery(''),[activeChannelId]);
   const [modal, setModal] = useState('');
@@ -558,6 +572,7 @@ function ChatApp({ session }) {
 
   async function sendMessage(event) {
     event?.preventDefault();
+    if(composerEdit.edit)return saveComposerEdit();
     const text = draft.trim();
     if (!text || !activeChannelId || pending) return;
     setPending(true);
@@ -676,7 +691,7 @@ function ChatApp({ session }) {
                     <article className={'message' + (message.author_id===session.user.id?' next-own':'') + (compact ? ' compact' : '')}>
                       {compact ? <span className="compact-time">{timeOf(message.created_at)}</span> :
                         <button type="button" className="message-profile-trigger" onContextMenu={e=>openMemberMenu(e,message.author_id,who)} onClick={()=>openPeek(message.author_id)}><PersonAvatar name={who} path={avatarPath} color={message.profiles?.accent_color} own={message.author_id===session.user.id}/></button>}
-                      <div className="message-content">{!compact && <div className="message-meta"><button type="button" className="message-user-link" onContextMenu={e=>openMemberMenu(e,message.author_id,who)} onClick={()=>openPeek(message.author_id)}>{who}</button><time>{timeOf(message.created_at)}</time></div>}{message.reply_to&&<div className="next-quote">{messages.find(x=>String(x.id)===String(message.reply_to))?.body||'Earlier message'}</div>}<div className="message-body">{message.body}{message.edited_at&&<small> (edited)</small>}</div><MessageActions message={message} own={message.author_id===session.user.id} onReply={setReply} onEdit={x=>changeMessage(x)} onDelete={x=>changeMessage(x,true)}/><MessageReactions id={message.id} reactions={reactions}/></div>
+                      <div className="message-content">{!compact && <div className="message-meta"><button type="button" className="message-user-link" onContextMenu={e=>openMemberMenu(e,message.author_id,who)} onClick={()=>openPeek(message.author_id)}>{who}</button><time>{timeOf(message.created_at)}</time></div>}{message.reply_to&&<div className="next-quote">{messages.find(x=>String(x.id)===String(message.reply_to))?.body||'Earlier message'}</div>}<div className="message-body">{message.body}{message.edited_at&&<small> (edited)</small>}</div><MessageActions message={message} own={message.author_id===session.user.id} onReply={m=>{composerEdit.cancel();setReply(m);}} onEdit={x=>changeMessage(x)} onDelete={x=>changeMessage(x,true)}/><MessageReactions id={message.id} reactions={reactions}/></div>
                     </article>
                   </div>
                 );
@@ -687,7 +702,7 @@ function ChatApp({ session }) {
           )}
         </div>
         {error && <div className="error-banner" role="alert">{error}<button aria-label="Dismiss error" onClick={() => setError('')}><X size={16} /></button></div>}
-        {channel && <form className="composer-area" onSubmit={sendMessage}><ReplyPreview reply={reply} onCancel={()=>setReply(null)}/><div className="composer"><ChannelUpload key={channel.id} session={session} server={server} channel={channel} /><textarea value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={2000} rows={1} placeholder={'Message #' + channel.name} aria-label="Message" onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); sendMessage(); } }} /><button type="submit" className="send-button" aria-label="Send message" disabled={!draft.trim() || pending}><Send size={19} /></button></div><p className="composer-tip">Enter to send · Shift+Enter for a new line</p></form>}
+        {channel && <form className="composer-area" onSubmit={sendMessage}>{composerEdit.edit?<EditPreview onCancel={composerEdit.cancel} busy={pending}/>:<ReplyPreview reply={reply} onCancel={()=>setReply(null)}/>}<div className="composer"><ChannelUpload key={channel.id} session={session} server={server} channel={channel} /><textarea ref={composerEdit.input} value={composerEdit.edit?composerEdit.edit.body:draft} onChange={e=>composerEdit.edit?composerEdit.change(e.target.value):setDraft(e.target.value)} maxLength={2000} rows={1} placeholder={'Message #' + channel.name} aria-label="Message" onKeyDown={e=>composerEdit.keys(e,draft,pending,sendMessage)} /><button type="submit" className="send-button" aria-label={composerEdit.edit?"Save edit":"Send message"} disabled={!(composerEdit.edit?composerEdit.edit.body:draft).trim() || pending}>{composerEdit.edit?<Check size={19}/>:<Send size={19}/>}</button></div><p className="composer-tip">{composerEdit.edit?"Enter to save · Esc to cancel":"Enter to send · Shift+Enter for a new line · ↑ to edit last message"}</p></form>}
       </main>
       </>}
 
