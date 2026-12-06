@@ -11,7 +11,7 @@ import FileTransfers from './FileTransfers.jsx';
 import HostedDmFiles from './HostedDmFiles.jsx';
 const HOSTED_FILES_ENABLED=Boolean(import.meta.env.VITE_ATTACHMENT_SERVER_URL?.trim());
 import {PersonAvatar,ProfilePeek} from './IdentityStudio.jsx';
-import ContextMenu from './ContextMenu.jsx';
+import ContextMenu,{useLongPressMenu} from './ContextMenu.jsx';
 import FriendsPanel from './FriendsPanel.jsx';
 import {BellOff,Pin,Star,UserRound,StickyNote,UserRoundPen,EyeOff,AppWindow,KeyRound,
   UsersRound,UserX,ShieldBan,VolumeX,Archive,LockKeyhole} from 'lucide-react';
@@ -29,6 +29,7 @@ export default function DirectMessages({ session, servers, displayName, profile,
   const [threads, setThreads] = useState([]);
   const [preferences,setPreferences] = useState({});
   const [dmContext,setDmContext] = useState(null);
+  const dmGesture=useLongPressMenu();
   const [editor,setEditor] = useState(null);
   const [editorValue,setEditorValue] = useState('');
   const [nameMap, setNameMap] = useState({});
@@ -341,8 +342,7 @@ export default function DirectMessages({ session, servers, displayName, profile,
             className={'dm-thread' + (activeId === thread.id ? ' selected' : '')+
               (preferences[thread.id]?.muted_until&&new Date(preferences[thread.id].muted_until)>new Date()?' is-muted':'')}
             type="button"
-            onContextMenu={e=>{e.preventDefault();setDmContext({x:e.clientX,y:e.clientY,thread,title:name});}}
-            onClick={() => { setFriendsView(false); setActiveId(thread.id); setSidebarOpen(false); }}>
+            {...dmGesture(e=>{e.preventDefault();setDmContext({x:e.clientX,y:e.clientY,thread,title:name});},()=>{setFriendsView(false);setActiveId(thread.id);setSidebarOpen(false);})}>
             <InitialAvatar name={name} size="small" path={peerMap[id]?.avatar_path}/>
             <span className="dm-thread-text"><strong>{name}</strong><small>{preferences[thread.id]?.blocked?'Blocked':preferences[thread.id]?.pinned?'Pinned':preferences[thread.id]?.muted_until&&new Date(preferences[thread.id].muted_until)>new Date()?'Muted':'Direct message'}</small></span>
           </button>;
