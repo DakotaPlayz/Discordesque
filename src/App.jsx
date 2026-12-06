@@ -1,4 +1,5 @@
-import {useConversationDraft,MessageActions,ReplyPreview,useHistorySearch} from './components/ConversationTools.jsx';
+import {Home,MessageSquare,Layers,Palette} from 'lucide-react';
+import {useConversationDraft,MessageActions,ReplyPreview,useHistorySearch,ConversationSearch} from './components/ConversationTools.jsx';
 import MessageReactions,{useReactions} from './components/MessageReactions.jsx';
 import AppearanceStudio,{useAppearance,appearanceStyle} from './components/AppearanceStudio.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -665,7 +666,7 @@ function ChatApp({ session }) {
           <span className="header-divider" /><span className="header-description">{server ? server.name : 'Your private hangout'}</span>
           {server && <button title="Invite friends" aria-label="Invite friends" className="icon-button invite-header" onClick={() => openDialog('invite')}><UsersRound size={20} /></button>}
         </header>
-        {channel&&<div className="next-message-search"><input aria-label="Search conversation history" placeholder="Search conversation history…" value={messageQuery} onChange={e=>setMessageQuery(e.target.value)}/>{messageQuery&&<button type="button" className="secondary-button" onClick={()=>setMessageQuery('')}>Clear</button>}</div>}
+        {channel&&<ConversationSearch value={messageQuery} onChange={setMessageQuery}/>}
       <div className="message-scroll">
           {!channel ? (
             <div className="empty-chat"><div className="empty-chat-icon"><MessageCircle size={39} /></div><h1>Your conversations, your way.</h1><p>Create or join a private space to start chatting across phones and PCs.</p><div className="empty-actions"><button className="primary-button" onClick={() => openDialog('create')}>Create a space <Plus size={17} /></button><button className="secondary-button" onClick={() => openDialog('join')}>Join a space</button></div></div>
@@ -703,7 +704,7 @@ function ChatApp({ session }) {
       </main>
       </>}
 
-      <nav className="next-mobile-nav" aria-label="Main navigation"><button onClick={()=>{setHome(true);setMobileSidebar(false);}}>Home</button><button onClick={()=>{setHome(false);setDmMode(true);setMobileSidebar(true);}}>Messages</button><button onClick={()=>{setHome(false);setDmMode(false);setMobileSidebar(true);}}>Spaces</button><button onClick={()=>setModal('appearance')}>Appearance</button></nav>
+      <nav className="next-mobile-nav" aria-label="Main navigation"><button onClick={()=>{setHome(true);setMobileSidebar(false);}} aria-current={home?"page":undefined}><Home size={20}/><span>Home</span></button><button aria-current={!home&&dmMode?"page":undefined} onClick={()=>{setHome(false);setDmMode(true);setMobileSidebar(true);}}><MessageSquare size={20}/><span>Messages</span></button><button aria-current={!home&&!dmMode?"page":undefined} onClick={()=>{setHome(false);setDmMode(false);setMobileSidebar(true);}}><Layers size={20}/><span>Spaces</span></button><button onClick={()=>setModal('appearance')}><Palette size={20}/><span>Appearance</span></button></nav>
       <VoiceCallPanel voice={voice}/>
       {peek && <ProfilePeek person={peek} onClose={()=>setPeek(null)}/>}
       {deleteTarget && <Dialog title="Delete server?" onClose={() => { if (!deletingServerRef.current) { setDeleteTarget(null); setDeleteError(''); } }}>
