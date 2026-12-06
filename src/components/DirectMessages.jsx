@@ -1,3 +1,4 @@
+import {useConversationDraft} from './ConversationTools.jsx';
 import MessageReactions,{useReactions} from './MessageReactions.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -35,7 +36,7 @@ export default function DirectMessages({ session, servers, displayName, profile,
   const [activeId, setActiveId] = useState(null);
   const [messages, setMessages] = useState([]);
   const reactions=useReactions('dm',messages,session.user.id);
-  const [text, setText] = useState('');
+  const [text, setText] = useConversationDraft(session.user.id,'dm',activeId);
   const [messageQuery,setMessageQuery]=useState('');
   useEffect(()=>setMessageQuery(''),[activeId]);
   const [busy, setBusy] = useState(false);
