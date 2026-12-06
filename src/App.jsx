@@ -188,6 +188,8 @@ function ChatApp({ session }) {
   const [messages, setMessages] = useState([]);
   const reactions=useReactions('channel',messages,session.user.id);
   const [draft, setDraft] = useState('');
+  const [messageQuery,setMessageQuery]=useState('');
+  useEffect(()=>setMessageQuery(''),[activeChannelId]);
   const [modal, setModal] = useState('');
   const [modalValue, setModalValue] = useState('');
   const [pending, setPending] = useState(false);
@@ -650,18 +652,20 @@ function ChatApp({ session }) {
           <span className="header-divider" /><span className="header-description">{server ? server.name : 'Your private hangout'}</span>
           {server && <button title="Invite friends" aria-label="Invite friends" className="icon-button invite-header" onClick={() => openDialog('invite')}><UsersRound size={20} /></button>}
         </header>
-        <div className="message-scroll">
+        {channel&&<div className="next-message-search"><input aria-label="Search loaded messages" placeholder="Search loaded messages…" value={messageQuery} onChange={e=>setMessageQuery(e.target.value)}/>{messageQuery&&<button type="button" className="secondary-button" onClick={()=>setMessageQuery('')}>Clear</button>}</div>}
+      <div className="message-scroll">
           {!channel ? (
             <div className="empty-chat"><div className="empty-chat-icon"><MessageCircle size={39} /></div><h1>Your conversations, your way.</h1><p>Create or join a private space to start chatting across phones and PCs.</p><div className="empty-actions"><button className="primary-button" onClick={() => openDialog('create')}>Create a space <Plus size={17} /></button><button className="secondary-button" onClick={() => openDialog('join')}>Join a space</button></div></div>
           ) : (
             <div className="message-inner">
               <div className="channel-intro"><div className="channel-intro-icon"><Hash size={30} /></div><h1>Welcome to #{channel.name}!</h1><p>This is the beginning of the <strong>#{channel.name}</strong> channel.</p></div>
               {loadingMessages && <p className="loading-text">Loading messages...</p>}
-              {messages.map((message, index) => {
+              {messageQuery.trim()&&!messages.some(m=>String(m.body||'').toLowerCase().includes(messageQuery.trim().toLowerCase()))&&<p className="next-search-empty">No matching loaded messages.</p>}
+              {messages.filter(m=>!messageQuery.trim()||String(m.body||'').toLowerCase().includes(messageQuery.trim().toLowerCase())).map((message, index) => {
                 const member = memberProfiles[message.author_id];
                 const who = member?.nickname || message.profiles?.display_name || (message.author_id === session.user.id ? currentName : 'Member');
                 const avatarPath = member?.server_avatar_path || message.profiles?.avatar_path;
-                const prev = messages[index - 1];
+                const prev = messageQuery.trim()?null:messages[index - 1];
                 const dayChanged = !prev || new Date(prev.created_at).toDateString() !== new Date(message.created_at).toDateString();
                 const compact = !dayChanged && prev?.author_id === message.author_id &&
                   (new Date(message.created_at) - new Date(prev.created_at)) < 5 * 60 * 1000;
