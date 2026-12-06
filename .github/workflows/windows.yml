@@ -16,7 +16,10 @@ permissions:
   contents: write
 
 jobs:
+  regression:
+    uses: ./.github/workflows/regression.yml
   windows:
+    needs: regression
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4

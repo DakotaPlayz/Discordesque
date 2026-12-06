@@ -15,7 +15,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  regression:
+    uses: ./.github/workflows/regression.yml
   deploy:
+    needs: regression
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
