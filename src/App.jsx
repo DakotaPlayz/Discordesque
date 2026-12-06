@@ -168,6 +168,7 @@ function ConfirmationScreen({ session, onContinue }) {
 function ChatApp({ session }) {
   const [prefs,setPrefs]=useAppearance(session.user.id);
   const [home,setHome]=useState(true);
+  const [section,setSection]=useState('');
   const [search,setSearch]=useState('');
   useEffect(()=>{const handler=e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();setSearch('');setModal('command');}};window.addEventListener('keydown',handler);return()=>window.removeEventListener('keydown',handler);},[]);
   const voice = useVoiceCalls(session.user.id);
@@ -586,6 +587,7 @@ function ChatApp({ session }) {
   }
 
   function selectServer(id) {
+    setSection('');
     setHome(false);
     setDmMode(false);
     setActiveServerId(id);
@@ -594,6 +596,7 @@ function ChatApp({ session }) {
   }
 
   function selectChannel(id) {
+    setSection('');
     setActiveChannelId(id);
     setMobileSidebar(false);
     setError('');
@@ -609,26 +612,10 @@ function ChatApp({ session }) {
 
   return (
     <div style={appearanceStyle(prefs)} className={'app-shell next-shell'+(prefs.motion?'':' next-still')+(prefs.bubbles?' next-bubbles':'') + (mobileSidebar ? ' show-sidebar' : '')}>
-      <nav className="server-rail" aria-label="Servers">
-        <button type="button" className={'rail-brand rail-home' + (dmMode ? ' selected' : '')} title="Direct messages" aria-label="Direct messages" onClick={() => { setHome(false); setDmMode(true); setMobileSidebar(true); setError(''); }}><Brand compact /></button>
-        <button className="server-bubble" title="Home dashboard" aria-label="Home dashboard" onClick={()=>{setHome(true);setMobileSidebar(false);}}>⌂</button>
-        <button className="server-bubble" title="Search (Ctrl+K)" aria-label="Search" onClick={()=>{setSearch('');setModal('command');}}>⌕</button>
-        <button className="server-bubble" title="Appearance Studio" aria-label="Appearance Studio" onClick={()=>setModal('appearance')}>✦</button>
-        <div className="rail-rule" />
-        <div className="server-list">
-          {sortedServers.map((item) => (
-            <button title={item.name} aria-label={item.name} key={item.id}
-              className={'server-bubble' + (item.id === activeServerId ? ' active' : '') + (serverPrefs[item.id]?.muted_until&&new Date(serverPrefs[item.id].muted_until)>new Date()?' is-muted':'')}
-              onContextMenu={event=>{event.preventDefault();setServerContext({x:event.clientX,y:event.clientY,item,title:item.name});}}
-              onClick={() => selectServer(item.id)}><MediaImage bucket="mirlume-server-media" path={item.icon_path} alt={item.name} className="server-icon-image" fallback={initials(item.name)}/></button>
-          ))}
-        </div>
-        <button className="server-bubble new-server" title="Create a space" aria-label="Create a space" onClick={() => openDialog('create')}><Plus size={24} /></button>
-        <button className="server-bubble join-server" title="Join a space" aria-label="Join a space" onClick={() => openDialog('join')}><ArrowRight size={21} /></button>
-      </nav>
+      
       {serverContext&&<ContextMenu menu={serverContext} onClose={closeServerContext} items={menuForServer(serverContext.item)}/>}
       {memberContext&&<ContextMenu menu={memberContext} onClose={()=>setMemberContext(null)} items={menuForMember(memberContext)}/>}
-      {home ? <main className="next-home"><button className="secondary-button" onClick={()=>{setHome(false);setMobileSidebar(true);}}>Browse spaces</button><h1>Welcome, {currentName}.</h1><p>Your people. Your spaces. Your Mirlume.</p><div className="next-home-grid"><section hidden={!prefs.homeCards.includes('Conversations')} style={{order:prefs.homeCards.indexOf('Conversations')}} className="next-card"><h2>Conversations</h2><button className="primary-button" onClick={()=>{setHome(false);setDmMode(true);setMobileSidebar(true);}}>Open direct messages</button></section><section hidden={!prefs.homeCards.includes('Your communities')} style={{order:prefs.homeCards.indexOf('Your communities')}} className="next-card"><h2>Your communities</h2>{servers.map(item=><button key={item.id} className="secondary-button" onClick={()=>selectServer(item.id)}>{item.name}</button>)}<div><button className="secondary-button" onClick={()=>openDialog('create')}>Create</button><button className="secondary-button" onClick={()=>openDialog('join')}>Join</button></div></section><section hidden={!prefs.homeCards.includes('Make it yours')} style={{order:prefs.homeCards.indexOf('Make it yours')}} className="next-card"><h2>Make it yours</h2><button className="primary-button" onClick={()=>setModal('appearance')}>Appearance Studio</button><button className="secondary-button" onClick={()=>openDialog('identity')}>Edit profile</button></section></div></main> : dmMode ? <DirectMessages session={session} servers={servers} displayName={currentName}
+      {section==='spaces' ? <main className="next-home next-section"><header className="next-section-header"><h1>Spaces</h1><button className="icon-button" aria-label="Search spaces" onClick={()=>{setSearch('');setModal('command');}}>⌕</button></header><div className="next-actions"><button className="primary-button" onClick={()=>openDialog('create')}><Plus size={18}/> Create space</button><button className="secondary-button" onClick={()=>openDialog('join')}><ArrowRight size={18}/> Join space</button></div><div className="next-space-list">{sortedServers.map(item=><div className="next-space-row" key={item.id}><button className="next-space-select" onClick={()=>selectServer(item.id)}><span className="next-space-icon"><MediaImage bucket="mirlume-server-media" path={item.icon_path} alt="" className="server-icon-image" fallback={initials(item.name)}/></span><span><strong>{item.name}</strong><small>{item.description||'Open community'}</small></span><ArrowRight size={18}/></button><button className="icon-button" aria-label={'Manage '+item.name} onClick={e=>{const rect=e.currentTarget.getBoundingClientRect();setServerContext({x:rect.left,y:rect.bottom,item,title:item.name});}}>⋯</button></div>)}</div>{!sortedServers.length&&<p>No spaces yet. Create one or join with an invite.</p>}</main>:section==='you'?<main className="next-home next-section"><h1>You</h1><div className="next-account-summary"><PersonAvatar name={currentName} path={profile?.avatar_path} color={profile?.accent_color} own/><strong>{currentName}</strong></div><div className="next-account-options"><button className="secondary-button" onClick={()=>openDialog('identity')}><Settings2 size={20}/> Profile settings</button><button className="secondary-button" onClick={()=>setModal('appearance')}><Palette size={20}/> Appearance Studio</button><button className="secondary-button" onClick={()=>{setSearch('');setModal('command');}}>⌕ Search and commands</button><button className="secondary-button" onClick={()=>supabase.auth.signOut()}><LogOut size={20}/> Sign out</button></div></main>:home ? <main className="next-home"><button className="secondary-button" onClick={()=>{setSection('spaces');setHome(false);setMobileSidebar(false);}}>Browse spaces</button><h1>Welcome, {currentName}.</h1><p>Your people. Your spaces. Your Mirlume.</p><div className="next-home-grid"><section hidden={!prefs.homeCards.includes('Conversations')} style={{order:prefs.homeCards.indexOf('Conversations')}} className="next-card"><h2>Conversations</h2><button className="primary-button" onClick={()=>{setSection('');setHome(false);setDmMode(true);setMobileSidebar(true);}}>Open direct messages</button></section><section hidden={!prefs.homeCards.includes('Your communities')} style={{order:prefs.homeCards.indexOf('Your communities')}} className="next-card"><h2>Your communities</h2>{servers.map(item=><button key={item.id} className="secondary-button" onClick={()=>selectServer(item.id)}>{item.name}</button>)}<div><button className="secondary-button" onClick={()=>openDialog('create')}>Create</button><button className="secondary-button" onClick={()=>openDialog('join')}>Join</button></div></section><section hidden={!prefs.homeCards.includes('Make it yours')} style={{order:prefs.homeCards.indexOf('Make it yours')}} className="next-card"><h2>Make it yours</h2><button className="primary-button" onClick={()=>setModal('appearance')}>Appearance Studio</button><button className="secondary-button" onClick={()=>openDialog('identity')}>Edit profile</button></section></div></main> : dmMode ? <DirectMessages session={session} servers={servers} displayName={currentName}
         openProfile={() => openDialog('identity')} profile={profile} sidebarOpen={mobileSidebar}
         setSidebarOpen={setMobileSidebar} targetPeer={dmTarget} voice={voice}/> : <>
       <aside className="channel-sidebar">
@@ -704,7 +691,7 @@ function ChatApp({ session }) {
       </main>
       </>}
 
-      <nav className="next-mobile-nav" aria-label="Main navigation"><button onClick={()=>{setHome(true);setMobileSidebar(false);}} aria-current={home?"page":undefined}><Home size={20}/><span>Home</span></button><button aria-current={!home&&dmMode?"page":undefined} onClick={()=>{setHome(false);setDmMode(true);setMobileSidebar(true);}}><MessageSquare size={20}/><span>Messages</span></button><button aria-current={!home&&!dmMode?"page":undefined} onClick={()=>{setHome(false);setDmMode(false);setMobileSidebar(true);}}><Layers size={20}/><span>Spaces</span></button><button onClick={()=>setModal('appearance')}><Palette size={20}/><span>Appearance</span></button></nav>
+      <nav className="next-mobile-nav" aria-label="Main navigation"><button onClick={()=>{setSection('');setHome(true);setMobileSidebar(false);}} aria-current={!section&&home?"page":undefined}><Home size={20}/><span>Home</span></button><button aria-current={!section&&!home&&dmMode?"page":undefined} onClick={()=>{setSection('');setHome(false);setDmMode(true);setMobileSidebar(true);}}><MessageSquare size={20}/><span>Messages</span></button><button aria-current={section==='spaces'||(!section&&!home&&!dmMode)?"page":undefined} onClick={()=>{setSection('spaces');setHome(false);setMobileSidebar(false);}}><Layers size={20}/><span>Spaces</span></button><button aria-current={section==='you'?"page":undefined} onClick={()=>{setSection('you');setHome(false);setMobileSidebar(false);}}><UserRound size={20}/><span>You</span></button></nav>
       <VoiceCallPanel voice={voice}/>
       {peek && <ProfilePeek person={peek} onClose={()=>setPeek(null)}/>}
       {deleteTarget && <Dialog title="Delete server?" onClose={() => { if (!deletingServerRef.current) { setDeleteTarget(null); setDeleteError(''); } }}>
@@ -723,7 +710,7 @@ function ChatApp({ session }) {
         </div>
       </Dialog>}
       {modal && <Dialog title={modal==='appearance'?'Appearance Studio':modal==='command'?'Find your way':modal==='identity'?'Personalize your Mirlume experience':dialogTitle[modal]} onClose={() => setModal('')}>
-        {modal==='appearance'?<AppearanceStudio prefs={prefs} setPrefs={setPrefs}/>:modal==='command'?<div className="next-studio"><input autoFocus className="next-search" aria-label="Search spaces and actions" placeholder="Find a space or action" value={search} onChange={e=>setSearch(e.target.value)}/><div className="next-results">{[{name:'Home dashboard',run:()=>{setHome(true);setMobileSidebar(false);}}, {name:'Direct messages',run:()=>{setHome(false);setDmMode(true);setMobileSidebar(true);}}, {name:'Appearance Studio',run:()=>setModal('appearance')}, ...servers.map(item=>({name:item.name,run:()=>selectServer(item.id)}))].filter(item=>item.name.toLowerCase().includes(search.toLowerCase())).map(item=><button key={item.name} className="secondary-button" onClick={()=>{setModal('');item.run();}}>{item.name}</button>)}</div></div>:modal === 'identity' ? (
+        {modal==='appearance'?<AppearanceStudio prefs={prefs} setPrefs={setPrefs}/>:modal==='command'?<div className="next-studio"><input autoFocus className="next-search" aria-label="Search spaces and actions" placeholder="Find a space or action" value={search} onChange={e=>setSearch(e.target.value)}/><div className="next-results">{[{name:'Home dashboard',run:()=>{setSection('');setHome(true);setMobileSidebar(false);}}, {name:'Direct messages',run:()=>{setSection('');setHome(false);setDmMode(true);setMobileSidebar(true);}}, {name:'Appearance Studio',run:()=>setModal('appearance')}, ...servers.map(item=>({name:item.name,run:()=>selectServer(item.id)}))].filter(item=>item.name.toLowerCase().includes(search.toLowerCase())).map(item=><button key={item.name} className="secondary-button" onClick={()=>{setModal('');item.run();}}>{item.name}</button>)}</div></div>:modal === 'identity' ? (
           <IdentityStudio session={session} profile={profile} server={server} isOwner={isOwner}
             onClose={()=>setModal('')}
             onSaved={async next=>{if(next)setProfile(next);await refreshServers();await refreshMemberProfiles();if(activeChannelId)await refreshMessages(activeChannelId);}}/>
