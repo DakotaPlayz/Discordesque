@@ -153,7 +153,9 @@
  .app-shell.next-shell{padding-top:calc(var(--mirlume-safe-top) + var(--next-top-height));padding-bottom:var(--mirlume-safe-bottom);}
  .app-shell.next-shell .next-mobile-nav{top:calc(var(--mirlume-safe-top) + 12px);bottom:auto;left:50%;right:auto;transform:translateX(-50%);width:max-content;max-width:calc(100% - 260px);height:48px;padding:4px;gap:4px;justify-content:center;}
  .app-shell.next-shell .next-mobile-nav button{flex:0 1 auto;flex-direction:row;gap:8px;padding:8px 16px;max-width:none;white-space:nowrap;}
- .app-shell.next-shell .next-mobile-nav button:last-child{position:fixed;left:calc(50vw - 78px);top:0;width:42px;height:42px;padding:0;border-radius:50%;background:var(--next-panel);opacity:1;transform:translateY(3px);}
+ .app-shell.next-shell .next-mobile-nav button:last-child{display:none;}
+ .next-floating-header .next-mobile-profile{display:flex;pointer-events:auto;align-items:center;justify-content:center;border:1px solid color-mix(in srgb,var(--next-text) 14%,transparent);background:var(--next-panel);border-radius:50%;padding:3px;cursor:pointer;}
+ .next-floating-header .next-mobile-profile .avatar{width:36px;height:36px;}
  .app-shell.next-shell .next-mobile-nav button:last-child>svg,.app-shell.next-shell .next-mobile-nav button:last-child>span:not(.next-nav-avatar){display:none;}
  .next-nav-avatar{display:flex;align-items:center;justify-content:center;}
  .next-nav-avatar .avatar{width:36px;height:36px;}
