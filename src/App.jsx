@@ -1,4 +1,4 @@
-import {useConversationDraft,MessageActions,ReplyPreview} from './components/ConversationTools.jsx';
+import {useConversationDraft,MessageActions,ReplyPreview,useHistorySearch} from './components/ConversationTools.jsx';
 import MessageReactions,{useReactions} from './components/MessageReactions.jsx';
 import AppearanceStudio,{useAppearance,appearanceStyle} from './components/AppearanceStudio.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -190,6 +190,7 @@ function ChatApp({ session }) {
   const reactions=useReactions('channel',messages,session.user.id);
   const [draft, setDraft] = useConversationDraft(session.user.id,'channel',activeChannelId);
   const [messageQuery,setMessageQuery]=useState('');
+  const history=useHistorySearch('messages','channel_id',activeChannelId,messageQuery,messages,'id, channel_id, author_id, body, created_at, reply_to, edited_at, profiles!messages_author_id_fkey(display_name, avatar_path, banner_path, bio, pronouns, status_text, accent_color)');
   const [reply,setReply]=useState(null);
   useEffect(()=>setReply(null),[activeChannelId]);
   async function changeMessage(message,remove=false){
@@ -664,7 +665,7 @@ function ChatApp({ session }) {
           <span className="header-divider" /><span className="header-description">{server ? server.name : 'Your private hangout'}</span>
           {server && <button title="Invite friends" aria-label="Invite friends" className="icon-button invite-header" onClick={() => openDialog('invite')}><UsersRound size={20} /></button>}
         </header>
-        {channel&&<div className="next-message-search"><input aria-label="Search loaded messages" placeholder="Search loaded messages…" value={messageQuery} onChange={e=>setMessageQuery(e.target.value)}/>{messageQuery&&<button type="button" className="secondary-button" onClick={()=>setMessageQuery('')}>Clear</button>}</div>}
+        {channel&&<div className="next-message-search"><input aria-label="Search conversation history" placeholder="Search conversation history…" value={messageQuery} onChange={e=>setMessageQuery(e.target.value)}/>{messageQuery&&<button type="button" className="secondary-button" onClick={()=>setMessageQuery('')}>Clear</button>}</div>}
       <div className="message-scroll">
           {!channel ? (
             <div className="empty-chat"><div className="empty-chat-icon"><MessageCircle size={39} /></div><h1>Your conversations, your way.</h1><p>Create or join a private space to start chatting across phones and PCs.</p><div className="empty-actions"><button className="primary-button" onClick={() => openDialog('create')}>Create a space <Plus size={17} /></button><button className="secondary-button" onClick={() => openDialog('join')}>Join a space</button></div></div>
@@ -672,8 +673,8 @@ function ChatApp({ session }) {
             <div className="message-inner">
               <div className="channel-intro"><div className="channel-intro-icon"><Hash size={30} /></div><h1>Welcome to #{channel.name}!</h1><p>This is the beginning of the <strong>#{channel.name}</strong> channel.</p></div>
               {loadingMessages && <p className="loading-text">Loading messages...</p>}
-              {messageQuery.trim()&&!messages.some(m=>String(m.body||'').toLowerCase().includes(messageQuery.trim().toLowerCase()))&&<p className="next-search-empty">No matching loaded messages.</p>}
-              {messages.filter(m=>!messageQuery.trim()||String(m.body||'').toLowerCase().includes(messageQuery.trim().toLowerCase())).map((message, index) => {
+              {history.loading&&<p>Searching history…</p>}{history.error&&<p role="alert">{history.error}</p>}{messageQuery.trim()&&!history.loading&&!history.error&&!history.rows.length&&<p className="next-search-empty">No matching messages.</p>}
+              {history.rows.map((message, index) => {
                 const member = memberProfiles[message.author_id];
                 const who = member?.nickname || message.profiles?.display_name || (message.author_id === session.user.id ? currentName : 'Member');
                 const avatarPath = member?.server_avatar_path || message.profiles?.avatar_path;
