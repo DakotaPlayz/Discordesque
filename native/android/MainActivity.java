@@ -13,5 +13,9 @@ public class MainActivity extends BridgeActivity {
         // Enable real edge-to-edge so CSS env(safe-area-inset-*) can keep
         // controls clear of status bars, navigation gestures, and cutouts.
         EdgeToEdge.enable(this);
+        // Remote WebRTC tracks arrive asynchronously after the user joins a call.
+        // Allow their media elements to play without requiring another tap.
+        getBridge().getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false);
+        setVolumeControlStream(android.media.AudioManager.STREAM_VOICE_CALL);
     }
 }
