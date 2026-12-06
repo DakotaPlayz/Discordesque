@@ -36,6 +36,8 @@ export default function DirectMessages({ session, servers, displayName, profile,
   const [messages, setMessages] = useState([]);
   const reactions=useReactions('dm',messages,session.user.id);
   const [text, setText] = useState('');
+  const [messageQuery,setMessageQuery]=useState('');
+  useEffect(()=>setMessageQuery(''),[activeId]);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -333,6 +335,7 @@ export default function DirectMessages({ session, servers, displayName, profile,
           : <><MessageCircle className="header-hash" size={21}/><strong>Direct Messages</strong><span className="header-description">A quieter place to connect</span></>}
         <div className="chat-header-right">{active && <button type="button" className="icon-button" aria-label="Start voice call" title="Start voice call" disabled={Boolean(voice?.call) || Boolean(preferences[activeId]?.blocked)} onClick={() => voice?.startCall(activeId, activePerson, peerName)}><Phone size={20}/></button>}<ShieldCheck size={16}/> Private</div>
       </header>
+      {active&&<div className="next-message-search"><input aria-label="Search loaded messages" placeholder="Search loaded messages…" value={messageQuery} onChange={e=>setMessageQuery(e.target.value)}/>{messageQuery&&<button type="button" className="secondary-button" onClick={()=>setMessageQuery('')}>Clear</button>}</div>}
       <div className="message-scroll">
         {friendsView ? <FriendsPanel session={session} onMessage={begin}/> : !active ? <div className="empty-chat dm-hero">
           <div className="empty-chat-icon"><MessageCircle size={40}/></div>
@@ -348,8 +351,9 @@ export default function DirectMessages({ session, servers, displayName, profile,
             <p>This is the start of your private conversation. Say hello!</p>
           </div>
           {loading && <p className="loading-text">Loading messages…</p>}
-          {messages.map((msg, index) => {
-            const previous = messages[index - 1];
+          {messageQuery.trim()&&!messages.some(m=>String(m.body||'').toLowerCase().includes(messageQuery.trim().toLowerCase()))&&<p className="next-search-empty">No matching loaded messages.</p>}
+              {messages.filter(m=>!messageQuery.trim()||String(m.body||'').toLowerCase().includes(messageQuery.trim().toLowerCase())).map((msg, index) => {
+            const previous = messageQuery.trim()?null:messages[index - 1];
             const dayChange = !previous || new Date(previous.created_at).toDateString() !== new Date(msg.created_at).toDateString();
             const compact = !dayChange && previous?.author_id === msg.author_id &&
               (new Date(msg.created_at) - new Date(previous.created_at)) < 300000;
