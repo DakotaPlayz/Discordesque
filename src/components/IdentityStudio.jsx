@@ -59,6 +59,10 @@ function ImageChooser({title,description,value,onChange,kind}) {
 export function IdentityStudio({session,profile,server,isOwner,onSaved,onClose}) {
   const uid=session.user.id;
   const [tab,setTab]=useState('account');
+  const preferenceKey='mirlume-personal-identity:'+uid;
+  const [personal,setPersonal]=useState(()=>{try{return JSON.parse(localStorage.getItem(preferenceKey)||'{}');}catch{return {};}});
+  const [personalSaved,setPersonalSaved]=useState(false);
+  function savePersonal(){try{localStorage.setItem(preferenceKey,JSON.stringify(personal));setPersonalSaved(true);}catch{setError('Could not save preferences on this device.');}}
   const [member,setMember]=useState(null);
   const [draft,setDraft]=useState({
     display_name:profile?.display_name||'',
@@ -156,7 +160,8 @@ export function IdentityStudio({session,profile,server,isOwner,onSaved,onClose})
           <label>Status<input value={draft.status_text} maxLength={100} placeholder="What's happening?" onChange={e=>setD('status_text',e.target.value)}/></label>
           <label>Pronouns<input value={draft.pronouns} maxLength={40} onChange={e=>setD('pronouns',e.target.value)}/></label>
         </div>
-        <label>Accent color<input type="color" value={safeColor(draft.accent_color)} onChange={e=>setD('accent_color',e.target.value)}/></label></div></div>
+        <label>Accent color<input type="color" value={safeColor(draft.accent_color)} onChange={e=>setD('accent_color',e.target.value)}/></label>
+        <fieldset className="phase-personal"><legend>Personal preferences</legend><small>Local preferences only; not a public presence or privacy control.</small><label>Availability preference<select value={personal.availability||'online'} onChange={e=>{setPersonalSaved(false);setPersonal(p=>({...p,availability:e.target.value}));}}><option value="online">Available</option><option value="idle">Away</option><option value="busy">Busy</option></select></label><label>Personal website<input type="url" maxLength={250} value={personal.website||''} placeholder="https://…" onChange={e=>{setPersonalSaved(false);setPersonal(p=>({...p,website:e.target.value}));}}/></label><button type="button" className="secondary-button" onClick={savePersonal}>{personalSaved?'Preferences saved':'Save local preferences'}</button></fieldset></div></div>
       </>}
       {tab==='serverProfile'&&server&&<>
         <div className="identity-server-preview"><PersonAvatar name={nick||draft.display_name} path={serverAvatar||draft.avatar_path} className="identity-large-avatar"/><div><strong>{nick||draft.display_name}</strong><small>Only in {server.name}</small></div></div>
