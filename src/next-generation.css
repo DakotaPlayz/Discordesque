@@ -30,3 +30,26 @@
 .next-shell,.next-shell button,.next-shell input,.next-shell textarea,.next-shell select{font-family:var(--next-typeface)}
 .next-shell .chat,.next-shell .next-home,.next-shell .next-preview{background-color:var(--next-bg);background-image:var(--next-wallpaper);background-size:var(--next-wallpaper-size)}
 .next-card[hidden]{display:none!important}.next-widget-settings{border:1px solid #8885;border-radius:var(--next-radius);padding:12px;display:grid;gap:10px}.next-widget-settings label{display:flex;gap:8px;align-items:center}.next-controls select{background:var(--next-bg);color:var(--next-text);border:1px solid #8885;border-radius:8px;padding:8px}.next-mobile-nav button:focus-visible{outline-offset:-3px}
+
+.next-shell .identity-studio{padding:16px;color:var(--next-text);font-size:14px;min-width:0}
+.next-shell .identity-tabs{display:flex;flex-wrap:wrap;gap:8px;padding:0 0 14px;border-bottom:1px solid #8884}
+.next-shell .identity-form{display:grid;gap:16px;padding:16px 0 0}
+.next-shell .identity-account-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:20px;align-items:start}
+.next-shell .identity-preview-column,.next-shell .identity-fields{display:grid;gap:12px;min-width:0}
+.next-shell .identity-preview-column .identity-form-grid{grid-template-columns:1fr}
+.next-shell .identity-showcase{margin:0;border-radius:var(--next-radius);overflow:hidden}
+.next-shell .identity-banner{height:110px}
+.next-shell .identity-upload{display:flex;align-items:center;justify-content:flex-start;gap:12px;min-height:64px;height:auto;padding:12px;text-align:left;position:relative;background:color-mix(in srgb,var(--next-accent) 8%,var(--next-panel));border-radius:12px;cursor:pointer;overflow:hidden}
+.next-shell .identity-upload-content{display:flex;flex-direction:column;min-width:0;gap:3px;position:static;transform:none}
+.next-shell .identity-upload-content small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.next-shell .identity-upload-icon{flex-shrink:0;position:static;transform:none}
+.next-shell .identity-upload:focus-within{outline:2px solid var(--next-accent)}
+.next-shell .identity-fields label{display:grid;gap:6px;font-size:13px;letter-spacing:0;text-transform:none;font-weight:600;min-width:0}
+.next-shell .identity-fields input:not([type=color]),.next-shell .identity-fields textarea{width:100%;box-sizing:border-box;font-size:14px;font-weight:400;letter-spacing:0;color:var(--next-text);background:var(--next-bg);border:1px solid #8885;border-radius:10px;padding:10px}
+.next-shell .identity-fields input[type=color]{width:64px;height:36px;padding:3px}
+.next-shell .identity-actions{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--next-panel);padding:12px 0;border-top:1px solid #8884;z-index:2}
+.next-shell .identity-actions>span{flex:1 1 180px;font-size:12px}
+.next-shell .dialog:has(.identity-studio){scrollbar-width:thin;scrollbar-color:#8887 transparent}
+.next-shell .message-body{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
+.next-shell .composer textarea{resize:none;max-height:140px;field-sizing:content;line-height:1.5}
+@media(max-width:700px){.next-shell .identity-account-layout{grid-template-columns:1fr}.next-shell .identity-studio{padding:10px}.next-shell .identity-banner{height:90px}.next-shell .identity-preview-column .identity-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.next-shell .identity-upload{padding:8px;gap:6px}.next-shell .identity-actions>span{flex-basis:100%}}
