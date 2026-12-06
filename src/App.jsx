@@ -264,7 +264,7 @@ function ChatApp({ session }) {
       start.axis=Math.abs(dx)>Math.abs(dy)*1.25?'horizontal':'vertical';
     }
     if(start.axis!=='horizontal')return;
-    const allowed=start.members?dx<0:start.open?dx>0:dx<0;
+    const allowed=start.members?dx>0:start.open?dx<0:dx>0;
     if(!allowed){swipeShell.current?.classList.remove('swipe-dragging');swipeShell.current?.style.removeProperty('--swipe-offset');return;}
     if(start.members)return;
     start.distance=Math.min(start.width,Math.abs(dx));
@@ -281,9 +281,11 @@ function ChatApp({ session }) {
     const dx=Math.abs(t.clientX-start.x),dy=Math.abs(t.clientY-start.y),elapsed=Math.max(1,Date.now()-start.at);
     const commit=dx>dy*1.25&&(dx>start.width*.30||(dx>=48&&dx/elapsed>.25));
     const signed=t.clientX-start.x;
-    if(commit){if(start.members){if(signed<0)setMemberDrawer(false);}else if(start.open){if(signed>0)setMobileSidebar(false);}else if(signed<0){setMobileSidebar(true);}else if(start.server){setMemberDrawer(true);}if(prefs.haptics)navigator.vibrate?.(12);}
+    let changed=false;
+    if(commit){if(start.members){if(signed>0){setMemberDrawer(false);changed=true;}}else if(start.open){if(signed<0){setMobileSidebar(false);changed=true;}}else if(signed>0){setMobileSidebar(true);changed=true;}else if(start.server){setMemberDrawer(true);changed=true;}}
+    if(changed&&prefs.haptics)navigator.vibrate?.(12);
     clearMobileSwipe();
-    if(dx>=20){
+    if(changed||start.distance>=20){
       const suppress=event=>{event.preventDefault();event.stopPropagation();};
       document.addEventListener('click',suppress,{capture:true,once:true});
       setTimeout(()=>document.removeEventListener('click',suppress,true),250);
