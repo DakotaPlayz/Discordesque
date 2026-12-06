@@ -1,6 +1,6 @@
 import {supabase} from '../lib/supabase.js';
 import {useState,useEffect,useRef} from 'react';
-import {MoreHorizontal,Reply,Pencil,Trash2,Search,X,Copy,Bookmark} from 'lucide-react';
+import {MoreHorizontal,Reply,Pencil,Trash2,Search,X,Copy,Bookmark,Pin} from 'lucide-react';
 // Local drafts remain usable if the network or new table is unavailable.
 const draftWrites=new Map();
 export function useConversationDraft(uid,kind,id){
@@ -32,11 +32,11 @@ export function useConversationDraft(uid,kind,id){
  }
  return [value,setValue];
 }
-export function MessageActions({message,own,onReply,onEdit,onDelete,onBookmark,bookmarked}){
+export function MessageActions({message,own,onReply,onEdit,onDelete,onBookmark,bookmarked,onPin,pinned,pinBusy}){
  const [open,setOpen]=useState(false);const root=useRef(null);
  useEffect(()=>{if(!open)return;const close=e=>{if(!root.current?.contains(e.target))setOpen(false);};const key=e=>{if(e.key==='Escape')setOpen(false);};document.addEventListener('pointerdown',close);document.addEventListener('keydown',key);return()=>{document.removeEventListener('pointerdown',close);document.removeEventListener('keydown',key);};},[open]);
  function act(fn){setOpen(false);fn(message);}
- return <div className="next-message-actions" ref={root}><button type="button" className="next-more-action" aria-label="Message actions" aria-expanded={open} onClick={()=>setOpen(v=>!v)}><MoreHorizontal size={18}/></button><div className={'next-action-options'+(open?' is-open':'')}><button type="button" onClick={()=>act(onReply)}><Reply size={15}/> Reply</button><button type="button" onClick={()=>act(async m=>{try{await navigator.clipboard.writeText(m.body);}catch{setOpen(true);}})}><Copy size={15}/> Copy text</button>{onBookmark&&<button type="button" onClick={()=>act(onBookmark)}><Bookmark size={15}/> {bookmarked?"Remove bookmark":"Bookmark"}</button>}{own&&<><button type="button" onClick={()=>act(onEdit)}><Pencil size={15}/> Edit</button><button type="button" onClick={()=>act(onDelete)}><Trash2 size={15}/> Delete</button></>}</div></div>;
+ return <div className="next-message-actions" ref={root}><button type="button" className="next-more-action" aria-label="Message actions" aria-expanded={open} onClick={()=>setOpen(v=>!v)}><MoreHorizontal size={18}/></button><div className={'next-action-options'+(open?' is-open':'')}><button type="button" onClick={()=>act(onReply)}><Reply size={15}/> Reply</button><button type="button" onClick={()=>act(async m=>{try{await navigator.clipboard.writeText(m.body);}catch{setOpen(true);}})}><Copy size={15}/> Copy text</button>{onBookmark&&<button type="button" onClick={()=>act(onBookmark)}><Bookmark size={15}/> {bookmarked?"Remove bookmark":"Bookmark"}</button>}{onPin&&<button type="button" disabled={pinBusy} onClick={()=>act(onPin)}><Pin size={15}/> {pinned?'Unpin':'Pin'}</button>}{own&&<><button type="button" onClick={()=>act(onEdit)}><Pencil size={15}/> Edit</button><button type="button" onClick={()=>act(onDelete)}><Trash2 size={15}/> Delete</button></>}</div></div>;
 }
 export function ConversationSearch({value,onChange}){
  const [open,setOpen]=useState(false);const input=useRef(null);

@@ -1,6 +1,6 @@
 import {useEffect,useState,useCallback} from 'react';
 import {supabase} from '../lib/supabase.js';
-const emojis=['👍','❤️','😂','🔥','🎉','😮','😢','👀','💯','🙌','🤔','👎'];
+const emojis=['👍','❤️','😂','🔥','🎉','😮','😢','👀','💯','🙌','🤔','👎','😍','😎','😭','🤣','🥳','💀','✅','❌','🚀','💜','🤝','🙏','😡','😴','🫡','✨','💪','👏','🤯','🎮'];
 export function useReactions(kind,messages,uid){
  const ids=JSON.stringify(messages.map(m=>String(m.id)));
  const [rows,setRows]=useState([]),[error,setError]=useState('');

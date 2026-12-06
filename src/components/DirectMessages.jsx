@@ -1,3 +1,4 @@
+import {useSharedPins,SharedPins} from './SharedPins.jsx';
 import {useConversationDraft,useComposerEdit,EditPreview,useMessageBookmarks,Bookmarks,MessageBody,MessageActions,ReplyPreview,useHistorySearch,ConversationSearch} from './ConversationTools.jsx';
 import MessageReactions,{useReactions} from './MessageReactions.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -40,6 +41,7 @@ export default function DirectMessages({ session, servers, displayName, profile,
   const [messageQuery,setMessageQuery]=useState('');
   const history=useHistorySearch('direct_messages','conversation_id',activeId,messageQuery,messages,'id,conversation_id,author_id,body,created_at,reply_to,edited_at');
   const bookmarks=useMessageBookmarks(session.user.id,'dm',activeId);
+  const pins=useSharedPins('dm',activeId,true);
   const [reply,setReply]=useState(null);
   useEffect(()=>setReply(null),[activeId]);
   const composerEdit=useComposerEdit(activeId,session.user.id,messages,'conversation_id');
@@ -363,7 +365,7 @@ export default function DirectMessages({ session, servers, displayName, profile,
           : <><MessageCircle className="header-hash" size={21}/><strong>Direct Messages</strong><span className="header-description">A quieter place to connect</span></>}
         <div className="chat-header-right">{active && <button type="button" className="icon-button" aria-label="Start voice call" title="Start voice call" disabled={Boolean(voice?.call) || Boolean(preferences[activeId]?.blocked)} onClick={() => voice?.startCall(activeId, activePerson, peerName)}><Phone size={20}/></button>}<ShieldCheck size={16}/> Private</div>
       </header>
-      {active&&<><div className="next-conversation-tools"><ConversationSearch value={messageQuery} onChange={setMessageQuery}/><Bookmarks bookmarks={bookmarks}/></div></>}
+      {active&&<><div className="next-conversation-tools"><ConversationSearch value={messageQuery} onChange={setMessageQuery}/><Bookmarks bookmarks={bookmarks}/><SharedPins pins={pins}/></div></>}
       <div className="message-scroll">
         {friendsView ? <FriendsPanel session={session} onMessage={begin}/> : !active ? <div className="empty-chat dm-hero">
           <div className="empty-chat-icon"><MessageCircle size={40}/></div>
@@ -393,7 +395,7 @@ export default function DirectMessages({ session, servers, displayName, profile,
                 {compact ? <span className="compact-time">{formatTime(msg.created_at)}</span> : <button type="button" className="message-profile-trigger" onClick={()=>setPeek(isMine?profile:(peerMap[activePerson]||null))}><InitialAvatar name={name} own={isMine} size="small" path={isMine?profile?.avatar_path:peerMap[activePerson]?.avatar_path}/></button>}
                 <div className="message-content">
                   {!compact && <div className="message-meta"><button type="button" className="message-user-link" onClick={()=>setPeek(isMine?profile:(peerMap[activePerson]||null))}>{name}</button><time>{formatTime(msg.created_at)}</time></div>}
-                  {msg.reply_to&&<div className="next-quote">{messages.find(x=>String(x.id)===String(msg.reply_to))?.body||'Earlier message'}</div>}<div className="message-body"><MessageBody body={msg.body}/>{msg.edited_at&&<small> (edited)</small>}</div><MessageActions onBookmark={bookmarks.toggle} bookmarked={bookmarks.has(msg)} message={msg} own={msg.author_id===session.user.id} onReply={m=>{composerEdit.cancel();setReply(m);}} onEdit={x=>changeMessage(x)} onDelete={x=>changeMessage(x,true)}/><MessageReactions id={msg.id} reactions={reactions}/>
+                  {msg.reply_to&&<div className="next-quote">{messages.find(x=>String(x.id)===String(msg.reply_to))?.body||'Earlier message'}</div>}<div className="message-body"><MessageBody body={msg.body}/>{msg.edited_at&&<small> (edited)</small>}</div><MessageActions onPin={pins.canManage?pins.toggle:undefined} pinned={pins.has(msg)} pinBusy={pins.busy} onBookmark={bookmarks.toggle} bookmarked={bookmarks.has(msg)} message={msg} own={msg.author_id===session.user.id} onReply={m=>{composerEdit.cancel();setReply(m);}} onEdit={x=>changeMessage(x)} onDelete={x=>changeMessage(x,true)}/><MessageReactions id={msg.id} reactions={reactions}/>
                 </div>
               </article>
             </div>;
