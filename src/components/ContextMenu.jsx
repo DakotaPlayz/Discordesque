@@ -14,7 +14,9 @@ export default function ContextMenu({menu,onClose,items=[]}) {
     if(!menu)return;
     const closeKey=e=>{if(e.key==='Escape')onClose();};
     const closeOutside=e=>{if(ref.current&&!ref.current.contains(e.target))onClose();};
-    const closeScroll=e=>{if(ref.current&&!ref.current.contains(e.target))onClose();};
+    // Mobile sheets are anchored to the viewport: background scroll/layout changes
+    // (including the drawer settling) must not dismiss a newly opened sheet.
+    const closeScroll=e=>{if(!mobile&&ref.current&&!ref.current.contains(e.target))onClose();};
     window.addEventListener('keydown',closeKey);
     window.addEventListener('pointerdown',closeOutside);
     window.addEventListener('scroll',closeScroll,true);
@@ -23,7 +25,7 @@ export default function ContextMenu({menu,onClose,items=[]}) {
       window.removeEventListener('pointerdown',closeOutside);
       window.removeEventListener('scroll',closeScroll,true);
     };
-  },[menu,onClose]);
+  },[menu,onClose,mobile]);
   useEffect(()=>{if(!menu||mobile)return;const place=()=>{const el=ref.current;if(!el)return;const rect=el.getBoundingClientRect();setPosition({left:Math.max(8,Math.min(menu.x||0,window.innerWidth-rect.width-8)),top:Math.max(8,Math.min(menu.y||0,window.innerHeight-rect.height-8))});};place();window.addEventListener('resize',place);return()=>window.removeEventListener('resize',place);},[menu,mobile,sub]);
   if(!menu)return null;
   const x=Math.max(8,Math.min(menu.x||0,window.innerWidth-300));
@@ -75,7 +77,7 @@ export default function ContextMenu({menu,onClose,items=[]}) {
      },
      onPointerMove:e=>{const p=pending.current;if(p&&p.id===e.pointerId&&Math.hypot(e.clientX-p.x,e.clientY-p.y)>10)cancel();},
      onPointerUp:cancel,onPointerCancel:cancel,onPointerLeave:cancel,
-     onContextMenu:e=>{e.preventDefault();if(pending.current||suppressed.current?.target===e.currentTarget&&Date.now()<suppressed.current.until)return;open(e);},
+     onContextMenu:e=>{e.preventDefault();if(e.button===2&&e.nativeEvent?.pointerType!=='touch'&&e.nativeEvent?.pointerType!=='pen'){cancel();suppressed.current=null;open(e);return;}if(pending.current||suppressed.current?.target===e.currentTarget&&Date.now()<suppressed.current.until)return;open(e);},
      onClick:e=>{if(suppressed.current?.target===e.currentTarget&&Date.now()<suppressed.current.until){e.preventDefault();e.stopPropagation();suppressed.current=null;return;}tap?.(e);}
    });
  }
