@@ -1,3 +1,4 @@
+import MessageReactions,{useReactions} from './MessageReactions.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft, ArrowRight, CheckCheck, Edit3, LogOut, Menu, MessageCircle,
@@ -33,6 +34,7 @@ export default function DirectMessages({ session, servers, displayName, profile,
   const [peek,setPeek] = useState(null);
   const [activeId, setActiveId] = useState(null);
   const [messages, setMessages] = useState([]);
+  const reactions=useReactions('dm',messages,session.user.id);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -359,7 +361,7 @@ export default function DirectMessages({ session, servers, displayName, profile,
                 {compact ? <span className="compact-time">{formatTime(msg.created_at)}</span> : <button type="button" className="message-profile-trigger" onClick={()=>setPeek(isMine?profile:(peerMap[activePerson]||null))}><InitialAvatar name={name} own={isMine} size="small" path={isMine?profile?.avatar_path:peerMap[activePerson]?.avatar_path}/></button>}
                 <div className="message-content">
                   {!compact && <div className="message-meta"><button type="button" className="message-user-link" onClick={()=>setPeek(isMine?profile:(peerMap[activePerson]||null))}>{name}</button><time>{formatTime(msg.created_at)}</time></div>}
-                  <div className="message-body">{msg.body}</div>
+                  <div className="message-body">{msg.body}</div><MessageReactions id={msg.id} reactions={reactions}/>
                 </div>
               </article>
             </div>;
