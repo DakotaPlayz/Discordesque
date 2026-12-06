@@ -1,0 +1,485 @@
+[
+  {
+    "id": 1,
+    "category": "Core functionality",
+    "name": "Sign in and sign out",
+    "mode": "mocked-browser",
+    "remaining": ""
+  },
+  {
+    "id": 2,
+    "category": "Core functionality",
+    "name": "Send and receive DMs",
+    "mode": "mocked-browser",
+    "remaining": "Real service or cross-platform end-to-end verification still required"
+  },
+  {
+    "id": 3,
+    "category": "Core functionality",
+    "name": "Send and receive community messages",
+    "mode": "mocked-browser",
+    "remaining": "Real service or cross-platform end-to-end verification still required"
+  },
+  {
+    "id": 4,
+    "category": "Core functionality",
+    "name": "Create and join communities",
+    "mode": "mocked-browser",
+    "remaining": "Real service or cross-platform end-to-end verification still required"
+  },
+  {
+    "id": 5,
+    "category": "Core functionality",
+    "name": "Create text channels",
+    "mode": "mocked-browser",
+    "remaining": "Real service or cross-platform end-to-end verification still required"
+  },
+  {
+    "id": 6,
+    "category": "Core functionality",
+    "name": "Add and remove friends",
+    "mode": "mocked-browser",
+    "remaining": "Real service or cross-platform end-to-end verification still required"
+  },
+  {
+    "id": 7,
+    "category": "Core functionality",
+    "name": "Block and unblock users",
+    "mode": "mocked-browser",
+    "remaining": "Real service or cross-platform end-to-end verification still required"
+  },
+  {
+    "id": 8,
+    "category": "Advanced messaging",
+    "name": "Reply to messages",
+    "mode": "mocked-browser",
+    "remaining": ""
+  },
+  {
+    "id": 9,
+    "category": "Advanced messaging",
+    "name": "Edit messages using the composer",
+    "mode": "mocked-browser",
+    "remaining": ""
+  },
+  {
+    "id": 10,
+    "category": "Advanced messaging",
+    "name": "Delete your own messages",
+    "mode": "mocked-browser",
+    "remaining": ""
+  },
+  {
+    "id": 11,
+    "category": "Advanced messaging",
+    "name": "Copy message text",
+    "mode": "mocked-browser",
+    "remaining": ""
+  },
+  {
+    "id": 12,
+    "category": "Advanced messaging",
+    "name": "Bold formatting and inline code",
+    "mode": "mocked-browser",
+    "remaining": ""
+  },
+  {
+    "id": 13,
+    "category": "Advanced messaging",
+    "name": "Clickable website links",
+    "mode": "mocked-browser",
+    "remaining": ""
+  },
+  {
+    "id": 14,
+    "category": "Advanced messaging",
+    "name": "Search older messages",
+    "mode": "mocked-browser",
+    "remaining": ""
+  },
+  {
+    "id": 15,
+    "category": "Advanced messaging",
+    "name": "Test all 32 reaction emojis",
+    "mode": "mocked-browser",
+    "remaining": ""
+  },
+  {
+    "id": 16,
+    "category": "Advanced messaging",
+    "name": "Add and remove reactions across accounts",
+    "mode": "mocked-browser",
+    "remaining": "Real service or cross-platform end-to-end verification still required"
+  },
+  {
+    "id": 17,
+    "category": "Advanced messaging",
+    "name": "Bookmark and remove saved messages",
+    "mode": "mocked-browser",
+    "remaining": ""
+  },
+  {
+    "id": 18,
+    "category": "Advanced messaging",
+    "name": "Pin and unpin DM messages",
+    "mode": "mocked-browser",
+    "remaining": "Real service or cross-platform end-to-end verification still required"
+  },
+  {
+    "id": 19,
+    "category": "Advanced messaging",
+    "name": "Pin and unpin community messages",
+    "mode": "mocked-browser",
+    "remaining": "Real service or cross-platform end-to-end verification still required"
+  },
+  {
+    "id": 20,
+    "category": "Advanced messaging",
+    "name": "Verify pins appear on the second account",
+    "mode": "mocked-browser",
+    "remaining": "Real service or cross-platform end-to-end verification still required"
+  },
+  {
+    "id": 21,
+    "category": "Cloud synchronization",
+    "name": "Type a draft on Android and open the conversation on Windows",
+    "mode": "mocked-browser",
+    "remaining": "Real service or cross-platform end-to-end verification still required"
+  },
+  {
+    "id": 22,
+    "category": "Cloud synchronization",
+    "name": "Send a draft and verify it clears",
+    "mode": "mocked-browser",
+    "remaining": "Real service or cross-platform end-to-end verification still required"
+  },
+  {
+    "id": 23,
+    "category": "Cloud synchronization",
+    "name": "Save notification preferences across devices",
+    "mode": "mocked-browser",
+    "remaining": "Real service or cross-platform end-to-end verification still required"
+  },
+  {
+    "id": 24,
+    "category": "Cloud synchronization",
+    "name": "Add, edit and remove profile links",
+    "mode": "mocked-browser",
+    "remaining": "Real service or cross-platform end-to-end verification still required"
+  },
+  {
+    "id": 25,
+    "category": "Cloud synchronization",
+    "name": "Verify private links are hidden from other accounts",
+    "mode": "mocked-ui-only",
+    "remaining": "Actual Supabase RLS verification on isolated database required"
+  },
+  {
+    "id": 26,
+    "category": "Cloud synchronization",
+    "name": "Verify visible links appear on profile cards",
+    "mode": "mocked-browser",
+    "remaining": "Real service or cross-platform end-to-end verification still required"
+  },
+  {
+    "id": 27,
+    "category": "Voice and communication",
+    "name": "Start and accept private calls",
+    "mode": "component-fixture",
+    "remaining": "Actual WebRTC, media hardware, or native behavior not exercised"
+  },
+  {
+    "id": 28,
+    "category": "Voice and communication",
+    "name": "Verify two-way call audio",
+    "mode": "manual-required",
+    "remaining": "Physical two-way audio and real WebRTC"
+  },
+  {
+    "id": 29,
+    "category": "Voice and communication",
+    "name": "Mute and unmute",
+    "mode": "component-fixture",
+    "remaining": "Actual WebRTC, media hardware, or native behavior not exercised"
+  },
+  {
+    "id": 30,
+    "category": "Voice and communication",
+    "name": "Join community voice",
+    "mode": "mocked-browser",
+    "remaining": "Real service or cross-platform end-to-end verification still required"
+  },
+  {
+    "id": 31,
+    "category": "Voice and communication",
+    "name": "Test deafen and undeafen",
+    "mode": "component-fixture",
+    "remaining": "Actual WebRTC, media hardware, or native behavior not exercised"
+  },
+  {
+    "id": 32,
+    "category": "Voice and communication",
+    "name": "Adjust individual participant volume",
+    "mode": "component-fixture",
+    "remaining": "Actual WebRTC, media hardware, or native behavior not exercised"
+  },
+  {
+    "id": 33,
+    "category": "Voice and communication",
+    "name": "Switch microphone devices",
+    "mode": "component-fixture",
+    "remaining": "Actual WebRTC, media hardware, or native behavior not exercised"
+  },
+  {
+    "id": 34,
+    "category": "Voice and communication",
+    "name": "Expand and collapse voice controls",
+    "mode": "component-fixture",
+    "remaining": "Actual WebRTC, media hardware, or native behavior not exercised"
+  },
+  {
+    "id": 35,
+    "category": "Voice and communication",
+    "name": "Test private screen sharing",
+    "mode": "component-fixture",
+    "remaining": "Actual WebRTC, media hardware, or native behavior not exercised"
+  },
+  {
+    "id": 36,
+    "category": "Voice and communication",
+    "name": "Leave and reconnect to calls",
+    "mode": "mocked-browser",
+    "remaining": "Real service or cross-platform end-to-end verification still required"
+  },
+  {
+    "id": 37,
+    "category": "File transfers",
+    "name": "Send and download DM attachments",
+    "mode": "mocked-browser",
+    "remaining": "Real service or cross-platform end-to-end verification still required"
+  },
+  {
+    "id": 38,
+    "category": "File transfers",
+    "name": "Upload community attachments",
+    "mode": "mocked-browser",
+    "remaining": "Real service or cross-platform end-to-end verification still required"
+  },
+  {
+    "id": 39,
+    "category": "File transfers",
+    "name": "Cancel an active transfer",
+    "mode": "mocked-browser",
+    "remaining": "Real service or cross-platform end-to-end verification still required"
+  },
+  {
+    "id": 40,
+    "category": "File transfers",
+    "name": "Verify attachment previews and downloads",
+    "mode": "mocked-browser",
+    "remaining": "Real service or cross-platform end-to-end verification still required"
+  },
+  {
+    "id": 41,
+    "category": "File transfers",
+    "name": "Verify transfers survive navigation",
+    "mode": "mocked-browser",
+    "remaining": "Real service or cross-platform end-to-end verification still required"
+  },
+  {
+    "id": 42,
+    "category": "Mobile interface",
+    "name": "Swipe between conversation and channel list",
+    "mode": "mocked-browser",
+    "remaining": "Physical Android gesture, vibration or keyboard verification still required"
+  },
+  {
+    "id": 43,
+    "category": "Mobile interface",
+    "name": "Test partial swipe cancellation",
+    "mode": "mocked-browser",
+    "remaining": "Physical Android gesture, vibration or keyboard verification still required"
+  },
+  {
+    "id": 44,
+    "category": "Mobile interface",
+    "name": "Test vertical scrolling without accidental swipes",
+    "mode": "mocked-browser",
+    "remaining": "Physical Android gesture, vibration or keyboard verification still required"
+  },
+  {
+    "id": 45,
+    "category": "Mobile interface",
+    "name": "Enable and test haptic feedback",
+    "mode": "mocked-browser",
+    "remaining": "Physical Android gesture, vibration or keyboard verification still required"
+  },
+  {
+    "id": 46,
+    "category": "Mobile interface",
+    "name": "Open and close the keyboard",
+    "mode": "manual-required",
+    "remaining": "Native Android keyboard"
+  },
+  {
+    "id": 47,
+    "category": "Mobile interface",
+    "name": "Verify composer remains above keyboard",
+    "mode": "mocked-browser",
+    "remaining": "Physical Android gesture, vibration or keyboard verification still required"
+  },
+  {
+    "id": 48,
+    "category": "Mobile interface",
+    "name": "Test all four bottom navigation tabs",
+    "mode": "mocked-browser",
+    "remaining": "Physical Android gesture, vibration or keyboard verification still required"
+  },
+  {
+    "id": 49,
+    "category": "Customization and settings",
+    "name": "Search the centralized settings menu",
+    "mode": "mocked-browser",
+    "remaining": ""
+  },
+  {
+    "id": 50,
+    "category": "Customization and settings",
+    "name": "Switch themes",
+    "mode": "mocked-browser",
+    "remaining": ""
+  },
+  {
+    "id": 51,
+    "category": "Customization and settings",
+    "name": "Test custom colors and backgrounds",
+    "mode": "mocked-browser",
+    "remaining": ""
+  },
+  {
+    "id": 52,
+    "category": "Customization and settings",
+    "name": "Change message text size",
+    "mode": "mocked-browser",
+    "remaining": ""
+  },
+  {
+    "id": 53,
+    "category": "Customization and settings",
+    "name": "Enable high-contrast theme",
+    "mode": "mocked-browser",
+    "remaining": ""
+  },
+  {
+    "id": 54,
+    "category": "Customization and settings",
+    "name": "Enable stronger keyboard focus indicators",
+    "mode": "mocked-browser",
+    "remaining": ""
+  },
+  {
+    "id": 55,
+    "category": "Customization and settings",
+    "name": "Disable animations",
+    "mode": "mocked-browser",
+    "remaining": ""
+  },
+  {
+    "id": 56,
+    "category": "Customization and settings",
+    "name": "Verify settings survive an app restart",
+    "mode": "mocked-browser",
+    "remaining": "Native app restart/stability not proven by browser reload"
+  },
+  {
+    "id": 57,
+    "category": "Customization and settings",
+    "name": "Favorite channels and organize categories",
+    "mode": "mocked-browser",
+    "remaining": ""
+  },
+  {
+    "id": 58,
+    "category": "Security and permissions",
+    "name": "Verify another user cannot edit your messages",
+    "mode": "mocked-ui-only",
+    "remaining": "Actual Supabase RLS verification on isolated database required"
+  },
+  {
+    "id": 59,
+    "category": "Security and permissions",
+    "name": "Verify another user cannot delete your messages",
+    "mode": "mocked-ui-only",
+    "remaining": "Actual Supabase RLS verification on isolated database required"
+  },
+  {
+    "id": 60,
+    "category": "Security and permissions",
+    "name": "Verify nonowners cannot pin community messages",
+    "mode": "mocked-ui-only",
+    "remaining": "Actual Supabase RLS verification on isolated database required"
+  },
+  {
+    "id": 61,
+    "category": "Security and permissions",
+    "name": "Verify nonmembers cannot access private communities",
+    "mode": "mocked-ui-only",
+    "remaining": "Actual Supabase RLS verification on isolated database required"
+  },
+  {
+    "id": 62,
+    "category": "Security and permissions",
+    "name": "Verify unrelated accounts cannot read private DMs",
+    "mode": "mocked-ui-only",
+    "remaining": "Actual Supabase RLS verification on isolated database required"
+  },
+  {
+    "id": 63,
+    "category": "Security and permissions",
+    "name": "Verify private drafts are not visible to other users",
+    "mode": "mocked-ui-only",
+    "remaining": "Actual Supabase RLS verification on isolated database required"
+  },
+  {
+    "id": 64,
+    "category": "Updates and stability",
+    "name": "Install the stable Android update over the existing app",
+    "mode": "manual-required",
+    "remaining": "Signed APK update on native Android"
+  },
+  {
+    "id": 65,
+    "category": "Updates and stability",
+    "name": "Verify Android login and settings survive updating",
+    "mode": "manual-required",
+    "remaining": "Native Android data retention"
+  },
+  {
+    "id": 66,
+    "category": "Updates and stability",
+    "name": "Test Windows installation and updating",
+    "mode": "manual-required",
+    "remaining": "Windows installation and native updater"
+  },
+  {
+    "id": 67,
+    "category": "Updates and stability",
+    "name": "Test website after refreshing",
+    "mode": "mocked-browser",
+    "remaining": ""
+  },
+  {
+    "id": 68,
+    "category": "Updates and stability",
+    "name": "Restart the application during normal usage",
+    "mode": "mocked-browser",
+    "remaining": "Native app restart/stability not proven by browser reload"
+  },
+  {
+    "id": 69,
+    "category": "Updates and stability",
+    "name": "Check for unexpected errors or crashes",
+    "mode": "mocked-browser",
+    "remaining": "Native app restart/stability not proven by browser reload"
+  }
+]
