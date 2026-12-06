@@ -224,6 +224,25 @@ function ChatApp({ session }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const [mobileSidebar, setMobileSidebar] = useState(false);
+  const swipeStart=useRef(null);
+  function beginMobileSwipe(e){
+    swipeStart.current=null;
+    if(!window.matchMedia('(max-width: 700px)').matches||home||section||modal||e.touches.length!==1)return;
+    if(e.target.closest('button,input,textarea,select,a,[contenteditable],.dialog,.dialog-backdrop,.next-mobile-nav,.next-message-actions,.composer-area,.voice-call-panel,.mctx-panel'))return;
+    if(!e.target.closest('.chat,.channel-sidebar'))return;
+    const t=e.touches[0];
+    if(t.clientX<24||t.clientX>window.innerWidth-24)return;
+    swipeStart.current={x:t.clientX,y:t.clientY,at:Date.now()};
+  }
+  function endMobileSwipe(e){
+    const start=swipeStart.current;swipeStart.current=null;
+    if(!start||e.changedTouches.length!==1)return;
+    const t=e.changedTouches[0],dx=t.clientX-start.x,dy=t.clientY-start.y;
+    if(Date.now()-start.at>900||Math.abs(dx)<65||Math.abs(dx)<Math.abs(dy)*1.7)return;
+    if(!mobileSidebar&&dx<0)setMobileSidebar(true);
+    else if(mobileSidebar&&dx>0)setMobileSidebar(false);
+  }
+
   const [copied, setCopied] = useState(false);
   const [loadingMessages, setLoadingMessages] = useState(false);
   const messagesBottom = useRef(null);
@@ -626,7 +645,7 @@ function ChatApp({ session }) {
   };
 
   return (
-    <div style={appearanceStyle(prefs)} className={'app-shell next-shell'+(prefs.motion?'':' next-still')+(prefs.bubbles?' next-bubbles':'') + (mobileSidebar ? ' show-sidebar' : '')}>
+    <div onTouchStart={beginMobileSwipe} onTouchEnd={endMobileSwipe} onTouchCancel={()=>{swipeStart.current=null;}} style={appearanceStyle(prefs)} className={'app-shell next-shell'+(prefs.motion?'':' next-still')+(prefs.bubbles?' next-bubbles':'') + (mobileSidebar ? ' show-sidebar' : '')}>
       
       {serverContext&&<ContextMenu menu={serverContext} onClose={closeServerContext} items={menuForServer(serverContext.item)}/>}
       {memberContext&&<ContextMenu menu={memberContext} onClose={()=>setMemberContext(null)} items={menuForMember(memberContext)}/>}
