@@ -235,6 +235,10 @@ function ChatApp({ session }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const [mobileSidebar, setMobileSidebar] = useState(false);
+  const [memberDrawer,setMemberDrawer]=useState(false);
+  const [roster,setRoster]=useState([]);
+  useEffect(()=>{setMemberDrawer(false);},[activeServerId,dmMode,home,section]);
+  useEffect(()=>{if(!memberDrawer||!activeServerId)return;let live=true;setRoster([]);async function load(){const ids=Object.keys(memberProfiles);if(!ids.length)return;const {data}=await supabase.from('profiles').select('id,display_name,avatar_path,accent_color').in('id',ids);if(live)setRoster(data||[]);}void load();return()=>{live=false;};},[memberDrawer,activeServerId,memberProfiles]);
   const swipeStart=useRef(null);
   const swipeShell=useRef(null);
   function clearMobileSwipe(){
@@ -246,9 +250,9 @@ function ChatApp({ session }) {
     clearMobileSwipe();
     if(window.innerWidth>700||home||section||modal||e.touches.length!==1)return;
     const target=e.target;
-    if(!target.closest('.chat,.channel-sidebar')||target.closest('input,textarea,select,[contenteditable],.dialog,.dialog-backdrop,.composer-area,.voice-call-panel,.mctx-panel,[role="dialog"]'))return;
+    if(!target.closest('.chat,.channel-sidebar,.mobile-member-drawer')||target.closest('input,textarea,select,[contenteditable],.dialog,.dialog-backdrop,.composer-area,.voice-call-panel,.mctx-panel'))return;
     const t=e.touches[0];
-    swipeStart.current={x:t.clientX,y:t.clientY,id:t.identifier,at:Date.now(),width:swipeShell.current?.clientWidth||window.innerWidth,open:mobileSidebar,axis:null,distance:0};
+    swipeStart.current={x:t.clientX,y:t.clientY,id:t.identifier,at:Date.now(),width:swipeShell.current?.clientWidth||window.innerWidth,open:mobileSidebar,members:memberDrawer,server:!dmMode&&Boolean(activeServerId),axis:null,distance:0};
   }
   function moveMobileSwipe(e){
     const start=swipeStart.current;
@@ -260,6 +264,9 @@ function ChatApp({ session }) {
       start.axis=Math.abs(dx)>Math.abs(dy)*1.25?'horizontal':'vertical';
     }
     if(start.axis!=='horizontal')return;
+    const allowed=start.members?dx<0:start.open?dx>0:dx<0;
+    if(!allowed){swipeShell.current?.classList.remove('swipe-dragging');swipeShell.current?.style.removeProperty('--swipe-offset');return;}
+    if(start.members)return;
     start.distance=Math.min(start.width,Math.abs(dx));
     if(!prefs.motion)return;
     const shell=swipeShell.current;
@@ -273,7 +280,8 @@ function ChatApp({ session }) {
     if(!t||start.axis!=='horizontal'){clearMobileSwipe();return;}
     const dx=Math.abs(t.clientX-start.x),dy=Math.abs(t.clientY-start.y),elapsed=Math.max(1,Date.now()-start.at);
     const commit=dx>dy*1.25&&(dx>start.width*.30||(dx>=48&&dx/elapsed>.25));
-    if(commit){setMobileSidebar(!start.open);if(prefs.haptics)navigator.vibrate?.(12);}
+    const signed=t.clientX-start.x;
+    if(commit){if(start.members){if(signed<0)setMemberDrawer(false);}else if(start.open){if(signed>0)setMobileSidebar(false);}else if(signed<0){setMobileSidebar(true);}else if(start.server){setMemberDrawer(true);}if(prefs.haptics)navigator.vibrate?.(12);}
     clearMobileSwipe();
     if(dx>=20){
       const suppress=event=>{event.preventDefault();event.stopPropagation();};
@@ -721,7 +729,7 @@ function ChatApp({ session }) {
         <header className="chat-header"><button className="icon-button menu-button" title="Show spaces" aria-label="Show spaces" onClick={() => setMobileSidebar(true)}><Menu size={23} /></button>
           <Hash size={23} className="header-hash" /><strong>{channel?.name || 'Welcome'}</strong>
           <span className="header-divider" /><span className="header-description">{server ? server.name : 'Your private hangout'}</span>
-          {server && <button title="Invite friends" aria-label="Invite friends" className="icon-button invite-header" onClick={() => openDialog('invite')}><UsersRound size={20} /></button>}
+          {server && <button title="Server members" aria-label="Server members" className="icon-button invite-header" onClick={() => setMemberDrawer(true)}><UsersRound size={20} /></button>}
         </header>
         {channel&&<><div className="next-conversation-tools"><ConversationSearch value={messageQuery} onChange={setMessageQuery}/><Bookmarks bookmarks={bookmarks}/><SharedPins pins={pins}/></div></>}
       <div className="message-scroll">
@@ -762,7 +770,7 @@ function ChatApp({ session }) {
       </>}
 
       <header className="next-floating-header"><div className="next-floating-brand"><Brand compact/><strong>Mirlume</strong></div><button className="next-mobile-profile" aria-label="Your profile" onClick={()=>{setSection('you');setHome(false);setMobileSidebar(false);}}><PersonAvatar name={currentName} path={profile?.avatar_path} color={profile?.accent_color} own/></button></header><nav className="next-mobile-nav" aria-label="Main navigation"><button onClick={()=>{setSection('');setHome(true);setMobileSidebar(false);}} aria-current={!section&&home?"page":undefined}><Home size={20}/><span>Home</span></button><button aria-current={!section&&!home&&dmMode?"page":undefined} onClick={()=>{setSection('');setHome(false);setDmMode(true);setMobileSidebar(true);}}><MessageSquare size={20}/><span>Messages</span></button><button aria-current={section==='spaces'||(!section&&!home&&!dmMode)?"page":undefined} onClick={()=>{setSection('spaces');setHome(false);setMobileSidebar(false);}}><Layers size={20}/><span>Spaces</span></button><button aria-current={section==='you'?"page":undefined} onClick={()=>{setSection('you');setHome(false);setMobileSidebar(false);}}><UserRound size={20}/><span>You</span><span className="next-nav-avatar"><PersonAvatar name={currentName} path={profile?.avatar_path} color={profile?.accent_color} own/></span></button></nav>
-      <VoiceCallPanel voice={voice}/><CommunityVoicePanel voice={communityVoice}/>
+      {memberDrawer&&!dmMode&&server&&!home&&!section&&<><div className="mobile-member-backdrop" onClick={()=>setMemberDrawer(false)}/><aside className="mobile-member-drawer" aria-label="Server members"><header><strong>{server.name} · Members</strong><button className="icon-button" aria-label="Close members" onClick={()=>setMemberDrawer(false)}><X size={20}/></button></header><h4>In voice ({communityVoice.room?.sid===server.id?communityVoice.members.length:0})</h4>{communityVoice.room?.sid===server.id&&communityVoice.members.map(m=><div className="member-drawer-row" key={m.user_id}><Volume2 size={16}/>{m.display_name}</div>)}<h4>All members ({Object.keys(memberProfiles).length})</h4>{Object.entries(memberProfiles).map(([id,m])=>{const p=roster.find(x=>x.id===id);const name=m.nickname||p?.display_name||'Member';return <button key={id} type="button" className="member-drawer-row" onClick={()=>{setMemberDrawer(false);openPeek(id);}}><PersonAvatar name={name} path={m.server_avatar_path||p?.avatar_path} color={p?.accent_color}/><span>{name}{id===session.user.id?' (you)':''}</span>{id===server.owner_id&&<small>Owner</small>}</button>;})}<small>Voice activity is shown when you are connected to this community. Online presence is not yet synchronized.</small></aside></>}<VoiceCallPanel voice={voice}/><CommunityVoicePanel voice={communityVoice}/>
       {peek && <ProfilePeek person={peek} onClose={()=>setPeek(null)}/>}
       {deleteTarget && <Dialog title="Delete server?" onClose={() => { if (!deletingServerRef.current) { setDeleteTarget(null); setDeleteError(''); } }}>
         <div className="modal-content delete-server-confirmation">
