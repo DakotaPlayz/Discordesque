@@ -1,3 +1,4 @@
+import {useConversationDraft} from './components/ConversationTools.jsx';
 import MessageReactions,{useReactions} from './components/MessageReactions.jsx';
 import AppearanceStudio,{useAppearance,appearanceStyle} from './components/AppearanceStudio.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -187,7 +188,7 @@ function ChatApp({ session }) {
   const [activeChannelId, setActiveChannelId] = useState(null);
   const [messages, setMessages] = useState([]);
   const reactions=useReactions('channel',messages,session.user.id);
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useConversationDraft(session.user.id,'channel',activeChannelId);
   const [messageQuery,setMessageQuery]=useState('');
   useEffect(()=>setMessageQuery(''),[activeChannelId]);
   const [modal, setModal] = useState('');
