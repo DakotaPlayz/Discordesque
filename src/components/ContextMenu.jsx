@@ -59,6 +59,41 @@ export default function ContextMenu({menu,onClose,items=[]}) {
   </div></>,document.body);
 }
 
+// A long press may open a portal directly underneath the held finger. Chromium
+// can retarget the resulting compatibility click to that newly mounted sheet
+// or its backdrop. Consume that gesture's click at document capture, not just
+// on the original trigger. A NEW pointerdown always disarms the guard, so the
+// next deliberate tap (including a menu action or outside dismissal) works.
+function guardLongPressRelease(pointerId){
+  let timeout;
+  const cleanup=()=>{
+    clearTimeout(timeout);
+    document.removeEventListener('pointerdown',nextPress,true);
+    document.removeEventListener('pointerup',release,true);
+    document.removeEventListener('pointercancel',release,true);
+    document.removeEventListener('click',consume,true);
+    document.removeEventListener('contextmenu',consume,true);
+  };
+  const nextPress=()=>cleanup();
+  const release=e=>{
+    if(e.pointerId!==pointerId)return;
+    clearTimeout(timeout);
+    timeout=setTimeout(cleanup,800);
+  };
+  const consume=e=>{
+    // Do not consume keyboard-activated clicks.
+    if(e.type==='click'&&e.detail===0)return;
+    e.preventDefault();e.stopImmediatePropagation();
+    if(e.type==='click')cleanup();
+  };
+  document.addEventListener('pointerdown',nextPress,true);
+  document.addEventListener('pointerup',release,true);
+  document.addEventListener('pointercancel',release,true);
+  document.addEventListener('click',consume,true);
+  document.addEventListener('contextmenu',consume,true);
+  timeout=setTimeout(cleanup,30000);
+}
+
  // Shared touch context-menu gesture. Mouse right-click remains native to React.
  export function useLongPressMenu(){
    const pending=useRef(null), suppressed=useRef(null);
@@ -72,6 +107,7 @@ export default function ContextMenu({menu,onClose,items=[]}) {
        const target=e.currentTarget,x=e.clientX,y=e.clientY,id=e.pointerId;
        pending.current={id,x,y,timer:setTimeout(()=>{
          pending.current=null;suppressed.current={target,until:Date.now()+1500};
+         guardLongPressRelease(id);
          open({clientX:x,clientY:y,preventDefault(){}});
        },500)};
      },
