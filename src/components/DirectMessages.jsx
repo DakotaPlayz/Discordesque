@@ -1,4 +1,4 @@
-import {useConversationDraft,MessageActions,ReplyPreview,useHistorySearch} from './ConversationTools.jsx';
+import {useConversationDraft,MessageActions,ReplyPreview,useHistorySearch,ConversationSearch} from './ConversationTools.jsx';
 import MessageReactions,{useReactions} from './MessageReactions.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -347,7 +347,7 @@ export default function DirectMessages({ session, servers, displayName, profile,
           : <><MessageCircle className="header-hash" size={21}/><strong>Direct Messages</strong><span className="header-description">A quieter place to connect</span></>}
         <div className="chat-header-right">{active && <button type="button" className="icon-button" aria-label="Start voice call" title="Start voice call" disabled={Boolean(voice?.call) || Boolean(preferences[activeId]?.blocked)} onClick={() => voice?.startCall(activeId, activePerson, peerName)}><Phone size={20}/></button>}<ShieldCheck size={16}/> Private</div>
       </header>
-      {active&&<div className="next-message-search"><input aria-label="Search conversation history" placeholder="Search conversation history…" value={messageQuery} onChange={e=>setMessageQuery(e.target.value)}/>{messageQuery&&<button type="button" className="secondary-button" onClick={()=>setMessageQuery('')}>Clear</button>}</div>}
+      {active&&<ConversationSearch value={messageQuery} onChange={setMessageQuery}/>}
       <div className="message-scroll">
         {friendsView ? <FriendsPanel session={session} onMessage={begin}/> : !active ? <div className="empty-chat dm-hero">
           <div className="empty-chat-icon"><MessageCircle size={40}/></div>
