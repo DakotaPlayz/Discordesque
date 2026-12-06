@@ -1,4 +1,4 @@
-import {useConversationDraft,MessageActions,ReplyPreview,useHistorySearch,ConversationSearch} from './ConversationTools.jsx';
+import {useConversationDraft,useComposerEdit,EditPreview,MessageActions,ReplyPreview,useHistorySearch,ConversationSearch} from './ConversationTools.jsx';
 import MessageReactions,{useReactions} from './MessageReactions.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -41,14 +41,28 @@ export default function DirectMessages({ session, servers, displayName, profile,
   const history=useHistorySearch('direct_messages','conversation_id',activeId,messageQuery,messages,'id,conversation_id,author_id,body,created_at,reply_to,edited_at');
   const [reply,setReply]=useState(null);
   useEffect(()=>setReply(null),[activeId]);
+  const composerEdit=useComposerEdit(activeId,session.user.id,messages,'conversation_id');
   async function changeMessage(message,remove=false){
-    const body=remove?null:window.prompt('Edit message',message.body);
-    if(remove&&!window.confirm('Delete this message for everyone?'))return;
-    if(!remove&&(!body?.trim()||body.trim().length>2000))return;
-    const q=supabase.from('direct_messages');
-    const {error}=await (remove?q.delete():q.update({body:body.trim(),edited_at:new Date().toISOString()})).eq('id',message.id).eq('conversation_id',activeId).eq('author_id',session.user.id).select('id');
-    if(error){setError(error.message);return;}
-    setMessages(prev=>remove?prev.filter(m=>m.id!==message.id):prev.map(m=>m.id===message.id?{...m,body:body.trim(),edited_at:new Date().toISOString()}:m));
+    if(message.author_id!==session.user.id||message.conversation_id!==activeId||busy)return;
+    if(!remove){composerEdit.start(message);return;}
+    if(!window.confirm('Delete this message for everyone?'))return;
+    const {data,error}=await supabase.from('direct_messages').delete().eq('id',message.id).eq('conversation_id',activeId).eq('author_id',session.user.id).select('id');
+    if(error||!data?.length){setError(error?.message||'Message could not be deleted.');return;}
+    setMessages(prev=>prev.filter(m=>m.id!==message.id));
+    if(composerEdit.edit?.id===message.id)composerEdit.cancel();
+  }
+  async function saveComposerEdit(){
+    const edit=composerEdit.edit;
+    if(!edit||busy||!edit.body.trim()||edit.body.trim().length>2000)return;
+    setBusy(true);setError('');
+    try{
+      const {data,error}=await supabase.from('direct_messages').update({body:edit.body.trim(),edited_at:new Date().toISOString()}).eq('id',edit.id).eq('conversation_id',edit.scope).eq('author_id',session.user.id).select('id,body,edited_at').single();
+      if(error)throw error;
+      setMessages(prev=>prev.map(m=>m.id===data.id?{...m,...data}:m));
+      composerEdit.cancel();
+      setMessageQuery('');
+    }catch(e){setError(e.message||'Could not save your edit.');}
+    finally{setBusy(false);}
   }
   useEffect(()=>setMessageQuery(''),[activeId]);
   const [busy, setBusy] = useState(false);
@@ -288,6 +302,7 @@ export default function DirectMessages({ session, servers, displayName, profile,
 
   const send = async (event) => {
     event?.preventDefault();
+    if(composerEdit.edit)return saveComposerEdit();
     const body = text.trim();
     if (!body || !activeId || busy) return;
     setBusy(true); setError('');
@@ -377,7 +392,7 @@ export default function DirectMessages({ session, servers, displayName, profile,
                 {compact ? <span className="compact-time">{formatTime(msg.created_at)}</span> : <button type="button" className="message-profile-trigger" onClick={()=>setPeek(isMine?profile:(peerMap[activePerson]||null))}><InitialAvatar name={name} own={isMine} size="small" path={isMine?profile?.avatar_path:peerMap[activePerson]?.avatar_path}/></button>}
                 <div className="message-content">
                   {!compact && <div className="message-meta"><button type="button" className="message-user-link" onClick={()=>setPeek(isMine?profile:(peerMap[activePerson]||null))}>{name}</button><time>{formatTime(msg.created_at)}</time></div>}
-                  {msg.reply_to&&<div className="next-quote">{messages.find(x=>String(x.id)===String(msg.reply_to))?.body||'Earlier message'}</div>}<div className="message-body">{msg.body}{msg.edited_at&&<small> (edited)</small>}</div><MessageActions message={msg} own={msg.author_id===session.user.id} onReply={setReply} onEdit={x=>changeMessage(x)} onDelete={x=>changeMessage(x,true)}/><MessageReactions id={msg.id} reactions={reactions}/>
+                  {msg.reply_to&&<div className="next-quote">{messages.find(x=>String(x.id)===String(msg.reply_to))?.body||'Earlier message'}</div>}<div className="message-body">{msg.body}{msg.edited_at&&<small> (edited)</small>}</div><MessageActions message={msg} own={msg.author_id===session.user.id} onReply={m=>{composerEdit.cancel();setReply(m);}} onEdit={x=>changeMessage(x)} onDelete={x=>changeMessage(x,true)}/><MessageReactions id={msg.id} reactions={reactions}/>
                 </div>
               </article>
             </div>;
@@ -387,15 +402,15 @@ export default function DirectMessages({ session, servers, displayName, profile,
         </div>}
       </div>
       {error && !picker && <div className="error-banner" role="alert">{error}<button type="button" aria-label="Dismiss error" onClick={() => setError('')}><X size={16}/></button></div>}
-      {active && <form className="composer-area" onSubmit={send}><ReplyPreview reply={reply} onCancel={()=>setReply(null)}/>
+      {active && <form className="composer-area" onSubmit={send}>{composerEdit.edit?<EditPreview onCancel={composerEdit.cancel} busy={busy}/>:<ReplyPreview reply={reply} onCancel={()=>setReply(null)}/>}
         <div className="composer dm-composer">
           {HOSTED_FILES_ENABLED ? <HostedDmFiles key={activeId} session={session} conversationId={activeId} peerName={peerName}/> : <FileTransfers key={activeId} session={session} conversationId={activeId} peerId={activePerson} peerName={peerName}/>}
           <textarea rows={1} maxLength={2000} placeholder={'Message @' + peerName} aria-label="Direct message"
-            value={text} onChange={e => setText(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }}/>
-          <button type="submit" className="send-button" aria-label="Send direct message" disabled={!text.trim() || busy}><Send size={18}/></button>
+            ref={composerEdit.input} value={composerEdit.edit?composerEdit.edit.body:text} onChange={e => composerEdit.edit?composerEdit.change(e.target.value):setText(e.target.value)}
+            onKeyDown={e=>composerEdit.keys(e,text,busy,send)}/>
+          <button type="submit" className="send-button" aria-label={composerEdit.edit?"Save edit":"Send direct message"} disabled={!(composerEdit.edit?composerEdit.edit.body:text).trim() || busy}>{composerEdit.edit?<span aria-hidden="true">✓</span>:<Send size={18}/>}</button>
         </div>
-        <p className="composer-tip">Enter to send · Shift+Enter for a new line</p>
+        <p className="composer-tip">{composerEdit.edit?"Enter to save · Esc to cancel":"Enter to send · Shift+Enter for a new line · ↑ to edit last message"}</p>
       </form>}
     </main>
 
