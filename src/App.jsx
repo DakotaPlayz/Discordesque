@@ -234,20 +234,35 @@ function ChatApp({ session }) {
   const swipeStart=useRef(null);
   function beginMobileSwipe(e){
     swipeStart.current=null;
-    if(!window.matchMedia('(max-width: 700px)').matches||home||section||modal||e.touches.length!==1)return;
-    if(e.target.closest('button,input,textarea,select,a,[contenteditable],.dialog,.dialog-backdrop,.next-mobile-nav,.next-message-actions,.composer-area,.voice-call-panel,.mctx-panel'))return;
-    if(!e.target.closest('.chat,.channel-sidebar'))return;
+    if(!window.matchMedia('(pointer: coarse)').matches&&!window.matchMedia('(max-width: 700px)').matches)return;
+    if(window.innerWidth>700||home||section||modal||e.touches.length!==1)return;
+    const target=e.target;
+    if(!target.closest('.chat,.channel-sidebar')||target.closest('input,textarea,select,[contenteditable],.dialog,.dialog-backdrop,.composer-area,.voice-call-panel,.mctx-panel,[role="dialog"]'))return;
     const t=e.touches[0];
-    if(t.clientX<24||t.clientX>window.innerWidth-24)return;
-    swipeStart.current={x:t.clientX,y:t.clientY,at:Date.now()};
+    swipeStart.current={x:t.clientX,y:t.clientY,id:t.identifier,at:Date.now(),vertical:false};
+  }
+  function moveMobileSwipe(e){
+    const start=swipeStart.current;
+    if(!start||e.touches.length!==1){swipeStart.current=null;return;}
+    const t=e.touches[0];
+    if(t.identifier!==start.id){swipeStart.current=null;return;}
+    const dx=t.clientX-start.x,dy=t.clientY-start.y;
+    if(Math.abs(dy)>18&&Math.abs(dy)>Math.abs(dx)*1.25)start.vertical=true;
   }
   function endMobileSwipe(e){
     const start=swipeStart.current;swipeStart.current=null;
-    if(!start||e.changedTouches.length!==1)return;
-    const t=e.changedTouches[0],dx=t.clientX-start.x,dy=t.clientY-start.y;
-    if(Date.now()-start.at>900||Math.abs(dx)<65||Math.abs(dx)<Math.abs(dy)*1.7)return;
-    if(!mobileSidebar&&dx<0)setMobileSidebar(true);
-    else if(mobileSidebar&&dx>0)setMobileSidebar(false);
+    if(!start||start.vertical)return;
+    const t=Array.from(e.changedTouches).find(t=>t.identifier===start.id);
+    if(!t)return;
+    const dx=t.clientX-start.x,dy=t.clientY-start.y;
+    if(Date.now()-start.at>1500||Math.abs(dx)<48||Math.abs(dx)<Math.abs(dy)*1.25)return;
+    // Accept both the requested left swipe and Discord's rightward reveal.
+    // Once the list is visible, a horizontal swipe returns to the conversation.
+    setMobileSidebar(open=>!open);
+    // Suppress the synthetic click following a completed swipe, not ordinary taps.
+    const suppress=event=>{event.preventDefault();event.stopPropagation();};
+    document.addEventListener('click',suppress,{capture:true,once:true});
+    setTimeout(()=>document.removeEventListener('click',suppress,true),350);
   }
 
   const [copied, setCopied] = useState(false);
@@ -652,7 +667,7 @@ function ChatApp({ session }) {
   };
 
   return (
-    <div onTouchStart={beginMobileSwipe} onTouchEnd={endMobileSwipe} onTouchCancel={()=>{swipeStart.current=null;}} style={appearanceStyle(prefs)} className={'app-shell next-shell'+(prefs.motion?'':' next-still')+(prefs.bubbles?' next-bubbles':'') + (mobileSidebar ? ' show-sidebar' : '')}>
+    <div onTouchStartCapture={beginMobileSwipe} onTouchMoveCapture={moveMobileSwipe} onTouchEndCapture={endMobileSwipe} onTouchCancelCapture={()=>{swipeStart.current=null;}} style={appearanceStyle(prefs)} className={'app-shell next-shell'+(prefs.motion?'':' next-still')+(prefs.bubbles?' next-bubbles':'') + (mobileSidebar ? ' show-sidebar' : '')}>
       
       {serverContext&&<ContextMenu menu={serverContext} onClose={closeServerContext} items={menuForServer(serverContext.item)}/>}
       {memberContext&&<ContextMenu menu={memberContext} onClose={()=>setMemberContext(null)} items={menuForMember(memberContext)}/>}
