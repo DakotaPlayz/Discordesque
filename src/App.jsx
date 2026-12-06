@@ -1,3 +1,4 @@
+import MessageReactions,{useReactions} from './components/MessageReactions.jsx';
 import AppearanceStudio,{useAppearance,appearanceStyle} from './components/AppearanceStudio.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -185,6 +186,7 @@ function ChatApp({ session }) {
   const [activeServerId, setActiveServerId] = useState(null);
   const [activeChannelId, setActiveChannelId] = useState(null);
   const [messages, setMessages] = useState([]);
+  const reactions=useReactions('channel',messages,session.user.id);
   const [draft, setDraft] = useState('');
   const [modal, setModal] = useState('');
   const [modalValue, setModalValue] = useState('');
@@ -669,7 +671,7 @@ function ChatApp({ session }) {
                     <article className={'message' + (compact ? ' compact' : '')}>
                       {compact ? <span className="compact-time">{timeOf(message.created_at)}</span> :
                         <button type="button" className="message-profile-trigger" onContextMenu={e=>openMemberMenu(e,message.author_id,who)} onClick={()=>openPeek(message.author_id)}><PersonAvatar name={who} path={avatarPath} color={message.profiles?.accent_color} own={message.author_id===session.user.id}/></button>}
-                      <div className="message-content">{!compact && <div className="message-meta"><button type="button" className="message-user-link" onContextMenu={e=>openMemberMenu(e,message.author_id,who)} onClick={()=>openPeek(message.author_id)}>{who}</button><time>{timeOf(message.created_at)}</time></div>}<div className="message-body">{message.body}</div></div>
+                      <div className="message-content">{!compact && <div className="message-meta"><button type="button" className="message-user-link" onContextMenu={e=>openMemberMenu(e,message.author_id,who)} onClick={()=>openPeek(message.author_id)}>{who}</button><time>{timeOf(message.created_at)}</time></div>}<div className="message-body">{message.body}</div><MessageReactions id={message.id} reactions={reactions}/></div>
                     </article>
                   </div>
                 );
