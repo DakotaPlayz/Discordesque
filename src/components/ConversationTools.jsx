@@ -28,3 +28,31 @@ export function useHistorySearch(table,field,id,query,loaded,columns){
  useEffect(()=>{if(!id||!term)return;let live=true;setState({key,rows:[],error:'',loading:true});const timer=setTimeout(async()=>{const pattern='%'+term.replace(/[\\%_]/g,c=>'\\'+c)+'%';const {data,error}=await supabase.from(table).select(columns).eq(field,id).ilike('body',pattern).order('created_at',{ascending:false}).limit(100);if(live)setState({key,rows:(data||[]).reverse(),error:error?.message||'',loading:false});},250);return()=>{live=false;clearTimeout(timer);};},[table,field,id,term,columns,key]);
  return term?{rows:state.key===key?state.rows:[],loading:state.key!==key||state.loading,error:state.key===key?state.error:''}:{rows:loaded,loading:false,error:''};
 }
+
+/** Edit separately from the saved draft, scoped to a single conversation. */
+export function useComposerEdit(id,uid,messages,field){
+ const [entry,setEntry]=useState(null);
+ const input=useRef(null);
+ const edit=entry?.scope===id?entry:null;
+ useEffect(()=>{setEntry(null);},[id]);
+ useEffect(()=>{if(edit){const el=input.current;el?.focus();el?.setSelectionRange(el.value.length,el.value.length);}},[edit?.id]);
+ function start(message){
+  if(!id||message?.author_id!==uid||message[field]!==id)return;
+  setEntry({scope:id,id:message.id,body:message.body||''});
+ }
+ function cancel(){setEntry(null);input.current?.focus();}
+ function change(body){setEntry(prev=>prev?.scope===id?{...prev,body}:prev);}
+ function keys(e,draft,busy,submit){
+  if(e.nativeEvent.isComposing||e.isComposing)return;
+  if(e.key==='Escape'&&edit&&!busy){e.preventDefault();e.stopPropagation();cancel();return;}
+  if(e.key==='ArrowUp'&&!edit&&!draft&&!busy&&!e.shiftKey&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
+   const last=[...messages].reverse().find(m=>m.author_id===uid&&m[field]===id&&m.body?.trim());
+   if(last){e.preventDefault();start(last);}return;
+  }
+  if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();if(!busy)submit();}
+ }
+ return {edit,input,start,cancel,change,keys};
+}
+export function EditPreview({onCancel,busy}){
+ return <div className="next-edit-preview" role="status"><Pencil size={17}/><div><strong>Editing message</strong><small>Enter to save · Esc to cancel</small></div><button type="button" className="icon-button" disabled={busy} onClick={onCancel} aria-label="Cancel edit"><X size={18}/></button></div>;
+}
