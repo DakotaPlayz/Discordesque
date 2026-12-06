@@ -1,0 +1,133 @@
+name: Build Mirlume Android Beta
+
+on:
+  push:
+    branches: [feature/messaging-phase-063]
+  workflow_dispatch:
+
+concurrency:
+  group: mirlume-android-beta
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v4
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Test Android safe areas and update version detection
+        run: node --test tests/versionCheck.test.js tests/safe-zones.test.mjs tests/server-delete.test.mjs tests/screen-share.test.mjs
+      - name: Build web assets
+        run: npm run build
+        env:
+          VITE_MIRLUME_BETA: 'true'
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          VITE_ATTACHMENT_SERVER_URL: ${{ vars.VITE_ATTACHMENT_SERVER_URL }}
+      - name: Generate native Android project
+        run: npx cap add android
+      - name: Sync Android plugins
+        run: npx cap sync android
+      - name: Install native writer and microphone permission
+        run: node scripts/install-android-writer.mjs
+      - name: Verify required Android voice call permissions
+        run: |
+          grep -q 'android.permission.RECORD_AUDIO' android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.MODIFY_AUDIO_SETTINGS' android/app/src/main/AndroidManifest.xml
+      - name: Apply launcher icon and splash assets
+        run: npm run assets:android
+      - name: Set Android version from package.json
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import pkg from './package.json' with { type: 'json' };
+          const parts = pkg.version.match(/^(\d+)\.(\d+)\.(\d+)$/);
+          if (!parts) throw new Error('Android version must use major.minor.patch');
+          const [major, minor, patch] = parts.slice(1).map(Number);
+          const code = major * 1000000 + minor * 1000 + patch;
+          if (!Number.isSafeInteger(code) || code < 1 || code >= 2147483647) throw new Error('Invalid Android versionCode');
+          const file = 'android/app/build.gradle';
+          let gradle = fs.readFileSync(file, 'utf8');
+          if (!/versionCode\s+\d+/.test(gradle) || !/versionName\s+"[^"]+"/.test(gradle)) throw new Error('Version declarations missing in Android gradle');
+          gradle = gradle.replace(/versionCode\s+\d+/, 'versionCode ' + code)
+                         .replace(/versionName\s+"[^"]+"/, 'versionName "' + pkg.version + '"');
+          fs.writeFileSync(file, gradle);
+          console.log('Android version: ' + pkg.version + ' (' + code + ')');
+          NODE
+      - name: Isolate beta package and launcher label
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const file='android/app/build.gradle';
+          const original=fs.readFileSync(file,'utf8');
+          const updated=original.replace(/applicationId\s+["']io\.mirlume\.chat["']/, 'applicationId "io.mirlume.chat.beta"');
+          if(updated===original)throw Error('Beta applicationId not set');
+          fs.writeFileSync(file,updated);
+          const strings='android/app/src/main/res/values/strings.xml';
+          let xml=fs.readFileSync(strings,'utf8');
+          xml=xml.replace(/(<string name="(?:app_name|title_activity_main)">)[^<]*(<\/string>)/g,'$1Mirlume Beta$2');
+          fs.writeFileSync(strings,xml);
+          NODE
+      - name: Restore permanent Android signing key
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          test -n "$ANDROID_KEYSTORE_BASE64" && test -n "$ANDROID_KEYSTORE_PASSWORD" && test -n "$ANDROID_CERT_SHA256" || { echo "::error::Permanent Android signing configuration missing"; exit 1; }
+          umask 077
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/mirlume-signing.p12"
+      - name: Build APK
+        run: |
+          chmod +x android/gradlew
+          cd android
+          ./gradlew assembleDebug --no-daemon
+      - name: Sign and verify APK with permanent key
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          tools_dir=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+          test -n "$tools_dir"
+          apk=android/app/build/outputs/apk/debug/app-debug.apk
+          "$tools_dir" sign --ks-type PKCS12 --ks "$RUNNER_TEMP/mirlume-signing.p12" --ks-key-alias mirlume --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEYSTORE_PASSWORD --out "$RUNNER_TEMP/mirlume-signed.apk" "$apk"
+          expected=$(printf '%s' "$ANDROID_CERT_SHA256" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')
+          [[ "$expected" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::Configured certificate fingerprint must contain 64 hex digits"; exit 1; }
+          keystore_digest=$(keytool -exportcert -storetype PKCS12 -keystore "$RUNNER_TEMP/mirlume-signing.p12" -alias mirlume -storepass:env ANDROID_KEYSTORE_PASSWORD | sha256sum | cut -d ' ' -f 1)
+          echo "Expected certificate SHA256: $expected"
+          echo "Keystore certificate SHA256: $keystore_digest"
+          test "$keystore_digest" = "$expected" || { echo "::error::Keystore certificate differs from configured fingerprint"; exit 1; }
+          verification=$("$tools_dir" verify --verbose --print-certs "$RUNNER_TEMP/mirlume-signed.apk")
+          printf '%s\n' "$verification"
+          actual=$(printf '%s\n' "$verification" | awk 'tolower($0) ~ /^[[:space:]]*(signer #[0-9]+|v[0-9]+([.][0-9]+)? signer:)[[:space:]]+certificate sha-256 digest[[:space:]]*:/ {sub(/^.*digest[[:space:]]*:[[:space:]]*/, ""); gsub(/[:[:space:]]/, ""); print tolower($0)}' | sort -u)
+          signer_count=$(printf '%s\n' "$verification" | awk '/^Number of signers:/ {print $NF}')
+          test "$signer_count" = "1" || { echo "::error::APK must have exactly one signer"; exit 1; }
+          [[ "$actual" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::Expected exactly one APK signing certificate fingerprint"; exit 1; }
+          test "$actual" = "$expected" || { echo "::error::APK signing certificate mismatch"; exit 1; }
+          mv "$RUNNER_TEMP/mirlume-signed.apk" "$apk"
+      - name: Remove signing key from runner
+        if: always()
+        run: rm -f "$RUNNER_TEMP/mirlume-signing.p12" "$RUNNER_TEMP/mirlume-signed.apk"
+      - name: Prepare beta APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk Mirlume-Beta.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mirlume-Android-Beta
+          path: Mirlume-Beta.apk
+          if-no-files-found: error
