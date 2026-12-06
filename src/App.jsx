@@ -232,37 +232,50 @@ function ChatApp({ session }) {
   const [error, setError] = useState('');
   const [mobileSidebar, setMobileSidebar] = useState(false);
   const swipeStart=useRef(null);
-  function beginMobileSwipe(e){
+  const swipeShell=useRef(null);
+  function clearMobileSwipe(){
     swipeStart.current=null;
-    if(!window.matchMedia('(pointer: coarse)').matches&&!window.matchMedia('(max-width: 700px)').matches)return;
+    swipeShell.current?.classList.remove('swipe-dragging');
+    swipeShell.current?.style.removeProperty('--swipe-offset');
+  }
+  function beginMobileSwipe(e){
+    clearMobileSwipe();
     if(window.innerWidth>700||home||section||modal||e.touches.length!==1)return;
     const target=e.target;
     if(!target.closest('.chat,.channel-sidebar')||target.closest('input,textarea,select,[contenteditable],.dialog,.dialog-backdrop,.composer-area,.voice-call-panel,.mctx-panel,[role="dialog"]'))return;
     const t=e.touches[0];
-    swipeStart.current={x:t.clientX,y:t.clientY,id:t.identifier,at:Date.now(),vertical:false};
+    swipeStart.current={x:t.clientX,y:t.clientY,id:t.identifier,at:Date.now(),width:swipeShell.current?.clientWidth||window.innerWidth,open:mobileSidebar,axis:null,distance:0};
   }
   function moveMobileSwipe(e){
     const start=swipeStart.current;
-    if(!start||e.touches.length!==1){swipeStart.current=null;return;}
+    if(!start||e.touches.length!==1){clearMobileSwipe();return;}
     const t=e.touches[0];
-    if(t.identifier!==start.id){swipeStart.current=null;return;}
+    if(t.identifier!==start.id){clearMobileSwipe();return;}
     const dx=t.clientX-start.x,dy=t.clientY-start.y;
-    if(Math.abs(dy)>18&&Math.abs(dy)>Math.abs(dx)*1.25)start.vertical=true;
+    if(!start.axis&&Math.max(Math.abs(dx),Math.abs(dy))>10){
+      start.axis=Math.abs(dx)>Math.abs(dy)*1.25?'horizontal':'vertical';
+    }
+    if(start.axis!=='horizontal')return;
+    start.distance=Math.min(start.width,Math.abs(dx));
+    if(!prefs.motion)return;
+    const shell=swipeShell.current;
+    shell?.classList.add('swipe-dragging');
+    shell?.style.setProperty('--swipe-offset',((start.open?start.width-start.distance:start.distance)/start.width*100)+'%');
   }
   function endMobileSwipe(e){
-    const start=swipeStart.current;swipeStart.current=null;
-    if(!start||start.vertical)return;
+    const start=swipeStart.current;
+    if(!start){clearMobileSwipe();return;}
     const t=Array.from(e.changedTouches).find(t=>t.identifier===start.id);
-    if(!t)return;
-    const dx=t.clientX-start.x,dy=t.clientY-start.y;
-    if(Date.now()-start.at>1500||Math.abs(dx)<48||Math.abs(dx)<Math.abs(dy)*1.25)return;
-    // Accept both the requested left swipe and Discord's rightward reveal.
-    // Once the list is visible, a horizontal swipe returns to the conversation.
-    setMobileSidebar(open=>!open);
-    // Suppress the synthetic click following a completed swipe, not ordinary taps.
-    const suppress=event=>{event.preventDefault();event.stopPropagation();};
-    document.addEventListener('click',suppress,{capture:true,once:true});
-    setTimeout(()=>document.removeEventListener('click',suppress,true),350);
+    if(!t||start.axis!=='horizontal'){clearMobileSwipe();return;}
+    const dx=Math.abs(t.clientX-start.x),dy=Math.abs(t.clientY-start.y),elapsed=Math.max(1,Date.now()-start.at);
+    const commit=dx>dy*1.25&&(dx>start.width*.30||(dx>=48&&dx/elapsed>.25));
+    if(commit)setMobileSidebar(!start.open);
+    clearMobileSwipe();
+    if(dx>=20){
+      const suppress=event=>{event.preventDefault();event.stopPropagation();};
+      document.addEventListener('click',suppress,{capture:true,once:true});
+      setTimeout(()=>document.removeEventListener('click',suppress,true),250);
+    }
   }
 
   const [copied, setCopied] = useState(false);
@@ -667,7 +680,7 @@ function ChatApp({ session }) {
   };
 
   return (
-    <div onTouchStartCapture={beginMobileSwipe} onTouchMoveCapture={moveMobileSwipe} onTouchEndCapture={endMobileSwipe} onTouchCancelCapture={()=>{swipeStart.current=null;}} style={appearanceStyle(prefs)} className={'app-shell next-shell'+(prefs.motion?'':' next-still')+(prefs.bubbles?' next-bubbles':'') + (mobileSidebar ? ' show-sidebar' : '')}>
+    <div ref={swipeShell} onTouchStartCapture={beginMobileSwipe} onTouchMoveCapture={moveMobileSwipe} onTouchEndCapture={endMobileSwipe} onTouchCancelCapture={clearMobileSwipe} style={appearanceStyle(prefs)} className={'app-shell next-shell'+(prefs.motion?'':' next-still')+(prefs.bubbles?' next-bubbles':'')+(!home&&!section?' swipe-conversation':'') + (mobileSidebar ? ' show-sidebar' : '')}>
       
       {serverContext&&<ContextMenu menu={serverContext} onClose={closeServerContext} items={menuForServer(serverContext.item)}/>}
       {memberContext&&<ContextMenu menu={memberContext} onClose={()=>setMemberContext(null)} items={menuForMember(memberContext)}/>}
