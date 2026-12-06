@@ -1,12 +1,15 @@
 name: Redesign verification
 on:
   push:
-    branches: ['redesign/next-generation']
+    branches: ['redesign/next-generation', beta]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
+  regression:
+    uses: ./.github/workflows/regression.yml
   build:
+    needs: regression
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -17,6 +20,10 @@ jobs:
         env:
           ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
       - run: npm run build
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          VITE_ATTACHMENT_SERVER_URL: ${{ vars.VITE_ATTACHMENT_SERVER_URL }}
       - uses: actions/upload-artifact@v4
         with:
           name: mirlume-redesign-web

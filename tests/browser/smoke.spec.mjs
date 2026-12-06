@@ -33,9 +33,9 @@ test('sign-in screen renders and registration toggle works',async({page})=>{
  await page.getByRole('button',{name:'Sign in',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Welcome back'})).toBeVisible();
 });
-test('authenticated dashboard and command search',async({page})=>{
+test('authenticated navigation and command search',async({page})=>{
  await fixture(page,true);await page.goto('/');
- await expect(page.getByRole('heading',{name:'Welcome, Automation Tester.'})).toBeVisible();
+ await expect(page.getByRole('navigation',{name:'Main navigation'})).toBeVisible();
  await page.keyboard.press('Control+k');
  await expect(page.getByRole('dialog',{name:'Find your way'})).toBeVisible();
  await page.getByRole('textbox',{name:'Search spaces and actions'}).fill('Appearance');
@@ -46,6 +46,7 @@ test('authenticated dashboard and command search',async({page})=>{
 });
 test('appearance changes persist on reload',async({page})=>{
  await fixture(page,true);await page.goto('/');
+ await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'You',exact:true}).click();
  await page.getByRole('button',{name:'Appearance Studio',exact:true}).last().click();
  const dialog=page.getByRole('dialog',{name:'Appearance Studio'});
  await dialog.getByRole('button',{name:/High contrast/}).click();
@@ -53,14 +54,15 @@ test('appearance changes persist on reload',async({page})=>{
  await dialog.getByRole('checkbox',{name:'Animations'}).uncheck();
  await expect(page.locator('.app-shell')).toHaveClass(/next-still/);
  await page.reload();
+ await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'You',exact:true}).click();
  await page.getByRole('button',{name:'Appearance Studio',exact:true}).last().click();
  await expect(dialog.getByRole('button',{name:/High contrast/})).toHaveAttribute('aria-pressed','true');
  await expect(dialog.getByRole('checkbox',{name:'Animations'})).not.toBeChecked();
 });
-test('mobile dashboard fits viewport',async({page},info)=>{
+test('mobile navigation fits viewport',async({page},info)=>{
  test.skip(info.project.name!=='mobile','Mobile only');
  await fixture(page,true);await page.goto('/');
- await expect(page.getByRole('heading',{name:'Welcome, Automation Tester.'})).toBeVisible();
+ await expect(page.getByRole('navigation',{name:'Main navigation'})).toBeVisible();
  await expect(page.getByRole('navigation',{name:'Main navigation'})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'You'}).click();

@@ -331,7 +331,7 @@
   {
     "id": 48,
     "category": "Mobile interface",
-    "name": "Test all four bottom navigation tabs",
+    "name": "Test Messages, Spaces and You navigation; Home removed",
     "mode": "mocked-browser",
     "remaining": "Physical Android gesture, vibration or keyboard verification still required"
   },

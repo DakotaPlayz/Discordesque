@@ -7,6 +7,8 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
+  push:
+    branches: [beta]
 
 concurrency:
   group: mirlume-android-${{ github.event.workflow_run.head_branch || github.ref }}
@@ -17,11 +19,11 @@ permissions:
 
 jobs:
   regression:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
     uses: ./.github/workflows/regression.yml
   android:
     needs: regression
-    if: always() && ((github.event_name == 'workflow_dispatch' && needs.regression.result == 'success') || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'))
+    if: always() && (((github.event_name == 'workflow_dispatch' || github.event_name == 'push') && needs.regression.result == 'success') || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -125,7 +127,7 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
       - name: Attach Android APK to matching GitHub release
-        if: github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

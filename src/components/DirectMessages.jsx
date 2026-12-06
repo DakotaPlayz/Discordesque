@@ -385,13 +385,15 @@ export default function DirectMessages({ session, servers, displayName, profile,
               {history.rows.map((msg, index) => {
             const previous = messageQuery.trim()?null:messages[index - 1];
             const dayChange = !previous || new Date(previous.created_at).toDateString() !== new Date(msg.created_at).toDateString();
+            const next=messageQuery.trim()?null:history.rows[index+1];
+            const groupedNext=Boolean(next&&next.author_id===msg.author_id&&new Date(next.created_at).toDateString()===new Date(msg.created_at).toDateString()&&new Date(next.created_at)-new Date(msg.created_at)<5*60*1000);
             const compact = !dayChange && previous?.author_id === msg.author_id &&
               (new Date(msg.created_at) - new Date(previous.created_at)) < 300000;
             const isMine = msg.author_id === uid;
             const name = isMine ? displayName : peerName;
             return <div key={msg.id}>
               {dayChange && <div className="day-marker"><span>{formatDay(msg.created_at)}</span></div>}
-              <article className={'message' + (isMine?' next-own':'') + (compact ? ' compact' : '')}>
+              <article className={'message' + (isMine?' next-own':'') + (compact ? ' compact' : '')+(groupedNext?' mirlume-group-next':'')}>
                 {compact ? <span className="compact-time">{formatTime(msg.created_at)}</span> : <button type="button" className="message-profile-trigger" onClick={()=>setPeek(isMine?profile:(peerMap[activePerson]||null))}><InitialAvatar name={name} own={isMine} size="small" path={isMine?profile?.avatar_path:peerMap[activePerson]?.avatar_path}/></button>}
                 <div className="message-content">
                   {!compact && <div className="message-meta"><button type="button" className="message-user-link" onClick={()=>setPeek(isMine?profile:(peerMap[activePerson]||null))}>{name}</button><time>{formatTime(msg.created_at)}</time></div>}
