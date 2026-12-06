@@ -3,7 +3,7 @@ import {CloudPreferences} from './components/CloudPreferences.jsx';
 import SettingsHub from './components/SettingsHub.jsx';
 import {CommunityChannels,CommunityWelcome,useLocalCommunityPreferences} from './components/CommunityEnhancements.jsx';
 import {Home,MessageSquare,Layers,Palette} from 'lucide-react';
-import {useConversationDraft,useComposerEdit,EditPreview,useMessageBookmarks,Bookmarks,MessageBody,MessageActions,ReplyPreview,useHistorySearch,ConversationSearch} from './components/ConversationTools.jsx';
+import {useConversationDraft,useComposerEdit,EditPreview,useMessageBookmarks,Bookmarks,MessageBody,MessageActions,ReplyPreview,useHistorySearch,ConversationSearch,ConversationToolbar,MessageBubble} from './components/ConversationTools.jsx';
 import MessageReactions,{useReactions} from './components/MessageReactions.jsx';
 import AppearanceStudio,{useAppearance,appearanceStyle} from './components/AppearanceStudio.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -738,8 +738,8 @@ function ChatApp({ session }) {
           <Hash size={23} className="header-hash" /><strong>{channel?.name || 'Welcome'}</strong>
           <span className="header-divider" /><span className="header-description">{server ? server.name : 'Your private hangout'}</span>
           {server && <button title="Server members" aria-label="Server members" className="icon-button invite-header" onClick={() => setMemberDrawer(true)}><UsersRound size={20} /></button>}
+        <ConversationToolbar key={channel?.id} enabled={Boolean(channel)}><ConversationSearch value={messageQuery} onChange={setMessageQuery}/><Bookmarks bookmarks={bookmarks}/><SharedPins pins={pins}/></ConversationToolbar>
         </header>
-        {channel&&<><div className="next-conversation-tools"><ConversationSearch value={messageQuery} onChange={setMessageQuery}/><Bookmarks bookmarks={bookmarks}/><SharedPins pins={pins}/></div></>}
       <div className="message-scroll">
           {!channel ? (
             <div className="empty-chat"><div className="empty-chat-icon"><MessageCircle size={39} /></div><h1>Your conversations, your way.</h1><p>Create or join a private space to start chatting across phones and PCs.</p><div className="empty-actions"><button className="primary-button" onClick={() => openDialog('create')}>Create a space <Plus size={17} /></button><button className="secondary-button" onClick={() => openDialog('join')}>Join a space</button></div></div>
@@ -762,9 +762,9 @@ function ChatApp({ session }) {
                   <div key={message.id}>
                     {dayChanged && <div className="day-marker"><span>{formatDay(message.created_at)}</span></div>}
                     <article className={'message' + (message.author_id===session.user.id?' next-own':'') + (compact ? ' compact' : '')+(groupedNext?' mirlume-group-next':'')}>
-                      {compact ? <span className="compact-time">{timeOf(message.created_at)}</span> :
-                        <button type="button" className="message-profile-trigger" {...memberGesture(e=>openMemberMenu(e,message.author_id,who),()=>openPeek(message.author_id))}><PersonAvatar name={who} path={avatarPath} color={message.profiles?.accent_color} own={message.author_id===session.user.id}/></button>}
-                      <div className="message-content">{!compact && <div className="message-meta"><button type="button" className="message-user-link" {...memberGesture(e=>openMemberMenu(e,message.author_id,who),()=>openPeek(message.author_id))}>{who}</button><time>{timeOf(message.created_at)}</time></div>}{message.reply_to&&<div className="next-quote">{messages.find(x=>String(x.id)===String(message.reply_to))?.body||'Earlier message'}</div>}<div className="message-body"><MessageBody body={message.body}/>{message.edited_at&&<small> (edited)</small>}</div><MessageActions onPin={pins.canManage?pins.toggle:undefined} pinned={pins.has(message)} pinBusy={pins.busy} onBookmark={bookmarks.toggle} bookmarked={bookmarks.has(message)} message={message} own={message.author_id===session.user.id} onReply={m=>{composerEdit.cancel();setReply(m);}} onEdit={x=>changeMessage(x)} onDelete={x=>changeMessage(x,true)}/><MessageReactions id={message.id} reactions={reactions}/></div>
+                      {message.author_id!==session.user.id&&(compact ? <span className="mirlume-avatar-spacer"/> :
+                        <button type="button" className="message-profile-trigger" {...memberGesture(e=>openMemberMenu(e,message.author_id,who),()=>openPeek(message.author_id))}><PersonAvatar name={who} path={avatarPath} color={message.profiles?.accent_color} own={false}/></button>)}
+                      <div className="mirlume-message-stack">{!compact&&message.author_id!==session.user.id&&<div className="mirlume-message-author"><button type="button" className="message-user-link" {...memberGesture(e=>openMemberMenu(e,message.author_id,who),()=>openPeek(message.author_id))}>{who}</button></div>}<MessageBubble>{message.reply_to&&<div className="next-quote">{messages.find(x=>String(x.id)===String(message.reply_to))?.body||'Earlier message'}</div>}<div className="message-body"><MessageBody body={message.body}/>{message.edited_at&&<small> (edited)</small>}</div></MessageBubble><div className="mirlume-message-controls">{!groupedNext&&<time className="mirlume-message-time">{timeOf(message.created_at)}</time>}<MessageActions onPin={pins.canManage?pins.toggle:undefined} pinned={pins.has(message)} pinBusy={pins.busy} onBookmark={bookmarks.toggle} bookmarked={bookmarks.has(message)} message={message} own={message.author_id===session.user.id} onReply={m=>{composerEdit.cancel();setReply(m);}} onEdit={x=>changeMessage(x)} onDelete={x=>changeMessage(x,true)}/><MessageReactions id={message.id} reactions={reactions}/></div></div>
                     </article>
                   </div>
                 );

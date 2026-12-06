@@ -120,3 +120,32 @@
 @supports (height: 100dvh) {
   .app-shell { height: 100dvh; }
 }
+
+/* Explicit single-viewport mobile geometry, after legacy theme rules. */
+@media(max-width:700px){
+ .app-shell.next-shell{--next-top-height:50px;--next-nav-height:58px;position:relative;display:block;box-sizing:border-box;width:100%;max-width:100vw;height:100dvh;padding:0;overflow:hidden}
+ .app-shell.next-shell>.next-floating-header{position:absolute;top:var(--mirlume-safe-top);left:calc(var(--mirlume-safe-left) + 12px);right:calc(var(--mirlume-safe-right) + 12px);height:var(--next-top-height);width:auto;max-width:none;margin:0;transform:none;display:flex;justify-content:space-between;align-items:center;z-index:8}
+ .app-shell.next-shell .next-floating-brand{display:flex!important;align-items:center;gap:8px;min-width:0}
+ .app-shell.next-shell .next-floating-brand .brand{display:flex!important;width:auto;max-width:36px;flex:0 0 36px;margin:0}
+ .app-shell.next-shell .next-floating-brand .brand-icon{width:32px;height:32px;min-width:32px;border-radius:10px}
+ .app-shell.next-shell .next-floating-brand>strong{display:block;font-size:19px}
+ .app-shell.next-shell .next-floating-header .next-mobile-profile{position:static;transform:none;width:34px;height:34px;flex:0 0 34px;margin:0;display:grid;place-items:center}
+ .app-shell.next-shell .next-floating-header .next-mobile-profile .avatar{width:32px;height:32px;margin:0;border-radius:50%}
+ .app-shell.next-shell>.next-home,
+ .app-shell.next-shell.swipe-conversation>.chat,
+ .app-shell.next-shell.swipe-conversation.show-sidebar>.chat,
+ .app-shell.next-shell.swipe-conversation>.channel-sidebar,
+ .app-shell.next-shell.swipe-conversation.show-sidebar>.channel-sidebar{
+   position:absolute!important;top:calc(var(--mirlume-safe-top) + var(--next-top-height));bottom:calc(var(--mirlume-safe-bottom) + var(--next-nav-height));left:var(--mirlume-safe-left);right:var(--mirlume-safe-right);width:auto!important;max-width:none!important;min-width:0!important;height:auto!important;max-height:none!important;min-height:0!important;box-sizing:border-box;margin:0!important;border:0;border-radius:0;box-shadow:none;flex:none;
+ }
+ .app-shell.next-shell.swipe-conversation>.chat{background:var(--next-bg);transform:translate3d(var(--swipe-offset,0%),0,0);overflow:hidden}
+ .app-shell.next-shell.swipe-conversation:not(.show-sidebar):not(.swipe-dragging)>.chat{transform:none}
+ .app-shell.next-shell.swipe-conversation:not(.show-sidebar):not(.swipe-dragging)>.channel-sidebar{visibility:hidden;pointer-events:none}
+ .app-shell.next-shell.swipe-conversation.show-sidebar>.channel-sidebar,.app-shell.next-shell.swipe-conversation.swipe-dragging>.channel-sidebar{visibility:visible}
+ .app-shell.next-shell.swipe-conversation.show-sidebar:not(.swipe-dragging)>.chat{pointer-events:none}
+ .app-shell.next-shell>.next-mobile-nav{position:absolute;top:auto;bottom:var(--mirlume-safe-bottom);left:var(--mirlume-safe-left);right:var(--mirlume-safe-right);width:auto;max-width:none;height:var(--next-nav-height);transform:none;margin:0;padding:4px 10px;gap:4px;border:0;border-radius:0;box-shadow:none;background:var(--next-bg);backdrop-filter:none;z-index:9}
+ .app-shell.next-shell>.next-mobile-nav button{background:transparent!important;gap:2px;padding:2px;font-size:11px;min-width:0}
+ .app-shell.next-shell>.next-mobile-nav button>svg{width:21px;height:21px;box-sizing:content-box;padding:3px 12px;border-radius:16px}
+ .app-shell.next-shell>.next-mobile-nav button[aria-current=page]>svg{background:color-mix(in srgb,var(--next-accent) 17%,transparent)}
+ .app-shell.next-shell .composer-area{padding:6px 10px 8px}
+}

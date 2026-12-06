@@ -1,5 +1,6 @@
 import {supabase} from '../lib/supabase.js';
 import {useState,useEffect,useRef} from 'react';
+import {useLongPressMenu} from './ContextMenu.jsx';
 import {MoreHorizontal,Reply,Pencil,Trash2,Search,X,Copy,Bookmark,Pin} from 'lucide-react';
 // Local drafts remain usable if the network or new table is unavailable.
 const draftWrites=new Map();
@@ -95,4 +96,15 @@ export function Bookmarks({bookmarks}){
 export function MessageBody({body}){
  const parts=String(body||'').split(/(`[^`\n]+`|\*\*[^*\n]+\*\*|https?:\/\/[^\s<>]+)/g);
  return <>{parts.map((p,i)=>{if(p.startsWith('**')&&p.endsWith('**')&&p.length>4)return <strong key={i}>{p.slice(2,-2)}</strong>;if(p.startsWith('`')&&p.endsWith('`')&&p.length>2)return <code key={i}>{p.slice(1,-1)}</code>;if(/^https?:\/\//.test(p)){try{const u=new URL(p);if(['http:','https:'].includes(u.protocol))return <a key={i} href={u.href} target="_blank" rel="noopener noreferrer">{p}</a>;}catch{}}return p;})}</>;
+}
+
+export function MessageBubble({children}){
+ const gesture=useLongPressMenu(),ref=useRef(null);
+ return <div ref={ref} className="message-content" {...gesture(()=>{const button=ref.current?.closest('article')?.querySelector('.next-more-action');if(button?.getAttribute('aria-expanded')!=='true')button?.click();})}>{children}</div>;
+}
+export function ConversationToolbar({enabled,children}){
+ const [open,setOpen]=useState(false),root=useRef(null);
+ useEffect(()=>{if(!open)return;const close=e=>{if(!root.current?.contains(e.target))setOpen(false);};const key=e=>{if(e.key==='Escape')setOpen(false);};document.addEventListener('pointerdown',close);document.addEventListener('keydown',key);return()=>{document.removeEventListener('pointerdown',close);document.removeEventListener('keydown',key);};},[open]);
+ if(!enabled)return null;
+ return <div className="mirlume-conversation-menu" ref={root}><button type="button" className="icon-button mirlume-tools-toggle" aria-label="Conversation tools" aria-expanded={open} onClick={()=>setOpen(v=>!v)}><MoreHorizontal size={21}/></button><div className={'next-conversation-tools mirlume-tools-panel'+(open?' tools-open':'')}>{children}</div></div>;
 }

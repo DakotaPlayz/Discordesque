@@ -11,7 +11,7 @@ export default function AndroidUpdateNotice() {
   const [update, setUpdate] = useState(null);
   const [error, setError] = useState('');
   const dismissed = useRef(null);
-  const isAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
+  const isAndroid = import.meta.env.VITE_MIRLUME_BETA !== 'true' && Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
 
   useEffect(() => {
     if (!isAndroid) return;

@@ -47,6 +47,7 @@ jobs:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
           VITE_ATTACHMENT_SERVER_URL: ${{ vars.VITE_ATTACHMENT_SERVER_URL }}
+          VITE_MIRLUME_BETA: ${{ github.ref == 'refs/heads/beta' && 'true' || 'false' }}
       - name: Generate native Android project
         run: npx cap add android
       - name: Sync Android plugins
@@ -77,6 +78,26 @@ jobs:
           fs.writeFileSync(file, gradle);
           console.log('Android version: ' + pkg.version + ' (' + code + ')');
           NODE
+      - name: Isolate beta application identity
+        if: github.ref == 'refs/heads/beta'
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const gradleFile='android/app/build.gradle';
+          let gradle=fs.readFileSync(gradleFile,'utf8');
+          if (!/applicationId\s+["']io\.mirlume\.chat["']/.test(gradle)) throw new Error('Unexpected production application ID');
+          gradle=gradle.replace(/applicationId\s+["']io\.mirlume\.chat["']/, 'applicationId "io.mirlume.chat.beta"');
+          fs.writeFileSync(gradleFile,gradle);
+          const stringsFile='android/app/src/main/res/values/strings.xml';
+          let strings=fs.readFileSync(stringsFile,'utf8');
+          for (const name of ['app_name','title_activity_main']) {
+            const pattern=new RegExp('(<string name="'+name+'">)[^<]*(</string>)');
+            if(!pattern.test(strings)) throw new Error('Missing Android label '+name);
+            strings=strings.replace(pattern,'$1Mirlume Beta$2');
+          }
+          strings=strings.replace(/(<string name="custom_url_scheme">)[^<]*(<\/string>)/,'$1io.mirlume.chat.beta$2');
+          fs.writeFileSync(stringsFile,strings);
+          NODE
       - name: Restore permanent Android signing key
         shell: bash
         env:
@@ -93,6 +114,14 @@ jobs:
           chmod +x android/gradlew
           cd android
           ./gradlew assembleDebug --no-daemon
+      - name: Verify isolated beta APK identity
+        if: github.ref == 'refs/heads/beta'
+        run: |
+          set -euo pipefail
+          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)
+          badging=$("$aapt" dump badging android/app/build/outputs/apk/debug/app-debug.apk)
+          grep -F "package: name='io.mirlume.chat.beta'" <<< "$badging"
+          grep -F "application-label:'Mirlume Beta'" <<< "$badging"
       - name: Sign and verify APK with permanent key
         shell: bash
         env:

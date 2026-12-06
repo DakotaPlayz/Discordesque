@@ -265,3 +265,64 @@
 .next-shell .next-mobile-nav button[aria-current=page]{color:var(--next-accent)}
 @media(min-width:701px){.next-shell>.mirlume-community-sidebar{flex-basis:calc(var(--next-width) + 62px)}.app-shell.next-shell .next-mobile-nav button:last-child{display:flex}.app-shell.next-shell .next-mobile-nav button:last-child>svg,.app-shell.next-shell .next-mobile-nav button:last-child>span:not(.next-nav-avatar){display:inline}.app-shell.next-shell .next-mobile-nav .next-nav-avatar{display:none}}
 @media(max-width:700px){.app-shell.next-shell.swipe-conversation>.mirlume-community-sidebar,.app-shell.next-shell.swipe-conversation.show-sidebar>.mirlume-community-sidebar{flex-direction:row!important}.app-shell.next-shell .next-mobile-nav{border:0;border-radius:0;box-shadow:none;background:var(--next-bg)}.next-shell .message .message-content{padding:8px 32px 8px 12px;max-width:82%;min-width:70px}.next-shell .next-account-options button{min-height:46px}}
+
+/* v0.6.12: the text is the bubble. Metadata and actions sit outside it. */
+.next-shell .message{align-items:flex-start;justify-content:flex-start;min-width:0;gap:8px;padding:4px 0;margin:0;background:transparent}
+.next-shell .message.next-own{justify-content:flex-end}
+.next-shell .mirlume-message-stack{display:flex;flex-direction:column;align-items:flex-start;min-width:0;max-width:min(82%,760px);flex:0 1 auto;gap:2px}
+.next-shell .next-own .mirlume-message-stack{align-items:flex-end}
+.next-shell .message .mirlume-message-stack>.message-content{width:fit-content;max-width:100%;min-width:0;box-sizing:border-box;padding:9px 13px;margin:0;flex:none;overflow-wrap:anywhere;background:color-mix(in srgb,var(--next-text) 8%,var(--next-panel));border-radius:20px 20px 20px 6px}
+.next-shell .message.next-own .mirlume-message-stack>.message-content{background:color-mix(in srgb,var(--next-accent) 24%,var(--next-panel));border-radius:20px 20px 6px 20px}
+.next-shell .message.compact:not(.next-own) .mirlume-message-stack>.message-content{border-top-left-radius:6px}
+.next-shell .message.compact.next-own .mirlume-message-stack>.message-content{border-top-right-radius:6px}
+.next-shell .message.mirlume-group-next{padding-bottom:1px}
+.next-shell .message.compact{padding-top:1px}
+.next-shell .mirlume-message-author{font-size:11px;opacity:.8;padding:0 4px}
+.next-shell .mirlume-message-author .message-user-link{font-size:inherit;line-height:1.2}
+.next-shell .mirlume-avatar-spacer{flex:0 0 28px}
+.next-shell .message .message-profile-trigger{flex:0 0 28px;width:28px;height:28px;align-self:flex-start;margin:3px 0 0;padding:0}
+.next-shell .message .message-profile-trigger :is(.avatar,.dm-avatar,img){width:28px;height:28px;max-width:28px;max-height:28px;border-radius:50%;object-fit:cover}
+.next-shell .mirlume-message-controls{display:flex;align-items:center;gap:4px;flex-wrap:wrap;max-width:100%;min-width:0}
+.next-shell .next-own .mirlume-message-controls{justify-content:flex-end}
+.next-shell .mirlume-message-time{font-size:10px;opacity:.6;white-space:nowrap;padding-inline:3px}
+.next-shell .mirlume-message-controls .next-message-actions{position:relative;inset:auto;margin:0;flex:none;z-index:2}
+.next-shell .mirlume-message-controls .next-more-action{display:grid;place-items:center;width:28px;height:26px;padding:0;border:0;background:transparent;opacity:.7}
+.next-shell .mirlume-message-controls .next-action-options{display:none}
+.next-shell .mirlume-message-controls .next-action-options.is-open{display:flex;flex-direction:column;position:absolute;bottom:100%;top:auto;left:0;right:auto;width:max-content;min-width:142px;max-width:85vw;max-height:45dvh;overflow:auto;padding:5px;background:var(--next-panel);border:1px solid #8885;border-radius:12px;box-shadow:0 8px 24px #0006;z-index:31}
+.next-shell .next-own .mirlume-message-controls .next-action-options.is-open{right:0;left:auto}
+.next-shell .mirlume-message-controls .next-action-options button{min-height:38px;border:0;text-align:left}
+.next-shell .message:has(.next-message-actions.menu-open){position:relative;z-index:20}
+.next-shell .mirlume-message-controls .next-reactions{margin:0;gap:3px;min-width:0;max-width:100%}
+.next-shell .mirlume-message-controls .next-add-reaction{border:0;background:transparent;padding:1px 3px;font-size:11px;opacity:.65;min-height:26px}
+.next-shell .mirlume-message-controls:has(.next-reaction-picker){width:min(300px,100%)}
+.next-shell .mirlume-message-stack:has(.next-reaction-picker){width:min(320px,82%)}
+.next-shell .mirlume-message-controls .next-reaction-picker{max-width:100%;box-sizing:border-box}
+.next-shell .mirlume-message-controls .next-reaction-picker button{min-width:36px;min-height:36px}
+.next-shell .chat-header{position:relative;overflow:visible;z-index:8;flex-shrink:0}
+.next-shell .mirlume-conversation-menu{flex:0 0 auto;margin-left:auto}
+.next-shell .mirlume-tools-panel{display:none;position:absolute;right:8px;top:100%;width:min(320px,calc(100% - 16px));box-sizing:border-box;padding:10px;flex-direction:column;align-items:stretch;gap:6px;background:var(--next-panel);border:1px solid #8885;border-radius:12px;box-shadow:0 8px 24px #0006;z-index:40}
+.next-shell .mirlume-tools-panel.tools-open{display:flex}
+.next-shell .mirlume-tools-panel>.next-message-search{flex:0 0 auto;min-width:0;flex-wrap:wrap;justify-content:flex-start;padding:0;border:0}
+.next-shell .mirlume-tools-panel .next-search-toggle{display:flex;align-items:center;gap:6px;min-height:38px;background:transparent;border:0;color:inherit}
+.next-shell .mirlume-tools-panel .next-message-search:not(.search-open) input,.next-shell .mirlume-tools-panel .next-message-search:not(.search-open) .secondary-button{display:none}
+.next-shell .mirlume-tools-panel .next-message-search input{flex:1 1 100%;width:100%;min-width:0;box-sizing:border-box}
+.next-shell .mirlume-tools-panel .next-bookmarks>button{width:100%;min-height:38px;justify-content:flex-start;border:0;background:transparent;box-shadow:none}
+.next-shell .mirlume-tools-panel .next-bookmark-list{position:relative;inset:auto;width:100%;box-sizing:border-box;max-height:30dvh;box-shadow:none}
+@media(max-width:700px){
+ .next-shell .chat-header{padding:6px 10px;min-height:48px;gap:7px}
+ .next-shell .chat-header>strong{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+ .next-shell .chat-header .header-divider,.next-shell .chat-header .header-description{display:none}
+ .next-shell .chat-header .invite-header{margin:0;flex-shrink:0}
+ .next-shell .chat-header-right{font-size:0;gap:0;margin:0;flex:0 0 auto}
+ .next-shell .chat-header-right>svg{display:none}
+ .next-shell .mirlume-conversation-menu{margin:0}
+ .next-shell .chat-header .icon-button{width:34px;height:36px;flex-shrink:0;padding:4px}
+ .next-shell .message-inner{padding:8px 12px 12px}
+ .next-shell .channel-intro{padding:16px 4px 10px;margin:0}
+ .next-shell .channel-intro h1{font-size:20px;margin:8px 0 4px}
+ .next-shell .channel-intro p{font-size:13px;margin:4px 0}
+ .next-shell .channel-intro-icon{width:48px;height:48px;border-radius:14px;margin:0}
+ .next-shell .message-body{line-height:1.4}
+ .next-shell .composer{width:100%;max-width:none;box-sizing:border-box;min-height:44px;padding:3px 5px 3px 9px}
+ .next-shell .composer textarea{flex:1;min-width:0;font-size:16px}
+}

@@ -1,5 +1,5 @@
 import {useSharedPins,SharedPins} from './SharedPins.jsx';
-import {useConversationDraft,useComposerEdit,EditPreview,useMessageBookmarks,Bookmarks,MessageBody,MessageActions,ReplyPreview,useHistorySearch,ConversationSearch} from './ConversationTools.jsx';
+import {useConversationDraft,useComposerEdit,EditPreview,useMessageBookmarks,Bookmarks,MessageBody,MessageActions,ReplyPreview,useHistorySearch,ConversationSearch,ConversationToolbar,MessageBubble} from './ConversationTools.jsx';
 import MessageReactions,{useReactions} from './MessageReactions.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -364,8 +364,8 @@ export default function DirectMessages({ session, servers, displayName, profile,
         {active ? <><button type="button" className="profile-icon-button" onClick={()=>setPeek(peerMap[activePerson]||null)}><InitialAvatar name={peerName} size="tiny" path={peerMap[activePerson]?.avatar_path}/></button><strong>{peerName}</strong><span className="header-divider"/><span className="header-description">Private conversation</span></>
           : <><MessageCircle className="header-hash" size={21}/><strong>Direct Messages</strong><span className="header-description">A quieter place to connect</span></>}
         <div className="chat-header-right">{active && <button type="button" className="icon-button" aria-label="Start voice call" title="Start voice call" disabled={Boolean(voice?.call) || Boolean(preferences[activeId]?.blocked)} onClick={() => voice?.startCall(activeId, activePerson, peerName)}><Phone size={20}/></button>}<ShieldCheck size={16}/> Private</div>
-      </header>
-      {active&&<><div className="next-conversation-tools"><ConversationSearch value={messageQuery} onChange={setMessageQuery}/><Bookmarks bookmarks={bookmarks}/><SharedPins pins={pins}/></div></>}
+      <ConversationToolbar key={activeId} enabled={Boolean(active)}><ConversationSearch value={messageQuery} onChange={setMessageQuery}/><Bookmarks bookmarks={bookmarks}/><SharedPins pins={pins}/></ConversationToolbar>
+        </header>
       <div className="message-scroll">
         {friendsView ? <FriendsPanel session={session} onMessage={begin}/> : !active ? <div className="empty-chat dm-hero">
           <div className="empty-chat-icon"><MessageCircle size={40}/></div>
@@ -394,10 +394,9 @@ export default function DirectMessages({ session, servers, displayName, profile,
             return <div key={msg.id}>
               {dayChange && <div className="day-marker"><span>{formatDay(msg.created_at)}</span></div>}
               <article className={'message' + (isMine?' next-own':'') + (compact ? ' compact' : '')+(groupedNext?' mirlume-group-next':'')}>
-                {compact ? <span className="compact-time">{formatTime(msg.created_at)}</span> : <button type="button" className="message-profile-trigger" onClick={()=>setPeek(isMine?profile:(peerMap[activePerson]||null))}><InitialAvatar name={name} own={isMine} size="small" path={isMine?profile?.avatar_path:peerMap[activePerson]?.avatar_path}/></button>}
-                <div className="message-content">
-                  {!compact && <div className="message-meta"><button type="button" className="message-user-link" onClick={()=>setPeek(isMine?profile:(peerMap[activePerson]||null))}>{name}</button><time>{formatTime(msg.created_at)}</time></div>}
-                  {msg.reply_to&&<div className="next-quote">{messages.find(x=>String(x.id)===String(msg.reply_to))?.body||'Earlier message'}</div>}<div className="message-body"><MessageBody body={msg.body}/>{msg.edited_at&&<small> (edited)</small>}</div><MessageActions onPin={pins.canManage?pins.toggle:undefined} pinned={pins.has(msg)} pinBusy={pins.busy} onBookmark={bookmarks.toggle} bookmarked={bookmarks.has(msg)} message={msg} own={msg.author_id===session.user.id} onReply={m=>{composerEdit.cancel();setReply(m);}} onEdit={x=>changeMessage(x)} onDelete={x=>changeMessage(x,true)}/><MessageReactions id={msg.id} reactions={reactions}/>
+                {!isMine&&(compact ? <span className="mirlume-avatar-spacer"/> : <button type="button" className="message-profile-trigger" onClick={()=>setPeek(isMine?profile:(peerMap[activePerson]||null))}><InitialAvatar name={name} own={isMine} size="small" path={isMine?profile?.avatar_path:peerMap[activePerson]?.avatar_path}/></button>)}
+                <div className="mirlume-message-stack">
+                  <MessageBubble>{msg.reply_to&&<div className="next-quote">{messages.find(x=>String(x.id)===String(msg.reply_to))?.body||'Earlier message'}</div>}<div className="message-body"><MessageBody body={msg.body}/>{msg.edited_at&&<small> (edited)</small>}</div></MessageBubble><div className="mirlume-message-controls">{!groupedNext&&<time className="mirlume-message-time">{formatTime(msg.created_at)}</time>}<MessageActions onPin={pins.canManage?pins.toggle:undefined} pinned={pins.has(msg)} pinBusy={pins.busy} onBookmark={bookmarks.toggle} bookmarked={bookmarks.has(msg)} message={msg} own={msg.author_id===session.user.id} onReply={m=>{composerEdit.cancel();setReply(m);}} onEdit={x=>changeMessage(x)} onDelete={x=>changeMessage(x,true)}/><MessageReactions id={msg.id} reactions={reactions}/></div>
                 </div>
               </article>
             </div>;
