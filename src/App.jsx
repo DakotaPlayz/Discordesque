@@ -10,6 +10,8 @@ import {
 import { configured, confirmationUrl, supabase } from './lib/supabase.js';
 import { ChannelAttachments, ChannelUpload } from './components/ChannelAttachments.jsx';
 import DirectMessages from './components/DirectMessages.jsx';
+import {useCommunityVoice,CommunityVoicePanel} from './components/CommunityVoice.jsx';
+import {Volume2} from 'lucide-react';
 import { useVoiceCalls, VoiceCallPanel } from './components/VoiceCalls.jsx';
 import AndroidUpdateNotice from './components/AndroidUpdateNotice.jsx';
 import ContextMenu from './components/ContextMenu.jsx';
@@ -172,6 +174,8 @@ function ChatApp({ session }) {
   const [search,setSearch]=useState('');
   useEffect(()=>{const handler=e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();setSearch('');setModal('command');}};window.addEventListener('keydown',handler);return()=>window.removeEventListener('keydown',handler);},[]);
   const voice = useVoiceCalls(session.user.id);
+  const communityVoice=useCommunityVoice(session.user.id);
+  useEffect(()=>{if(voice.call&&communityVoice.room)communityVoice.leave();},[voice.call?.id,communityVoice.room?.sid]);
   const [profile, setProfile] = useState(null);
   const [dmMode, setDmMode] = useState(false);
   const [memberProfiles,setMemberProfiles] = useState({});
@@ -672,6 +676,7 @@ function ChatApp({ session }) {
                 <Hash size={20} /><span>{item.name}</span>
               </button>
             ))}</div>
+            <div className="section-heading"><span>VOICE CHANNELS</span></div><button type="button" className={'channel-item'+(communityVoice.room?.sid===server.id?' selected':'')} disabled={Boolean(voice.call)||Boolean(communityVoice.room&&communityVoice.room.sid!==server.id)} onClick={()=>communityVoice.room?.sid===server.id?communityVoice.leave():communityVoice.join(server.id,server.name)}><Volume2 size={20}/><span>General voice</span>{communityVoice.room?.sid===server.id&&<small>{communityVoice.members.length}</small>}</button>
             <div className="sidebar-spacer" />
             <button className="invite-card" onClick={() => openDialog('invite')}><UsersRound size={20} /><span>Invite friends<small>Share a private invite code</small></span><ArrowRight size={16} /></button>
           </>
@@ -726,7 +731,7 @@ function ChatApp({ session }) {
       </>}
 
       <header className="next-floating-header"><div className="next-floating-brand"><Brand compact/><strong>Mirlume</strong></div><button className="next-mobile-profile" aria-label="Your profile" onClick={()=>{setSection('you');setHome(false);setMobileSidebar(false);}}><PersonAvatar name={currentName} path={profile?.avatar_path} color={profile?.accent_color} own/></button></header><nav className="next-mobile-nav" aria-label="Main navigation"><button onClick={()=>{setSection('');setHome(true);setMobileSidebar(false);}} aria-current={!section&&home?"page":undefined}><Home size={20}/><span>Home</span></button><button aria-current={!section&&!home&&dmMode?"page":undefined} onClick={()=>{setSection('');setHome(false);setDmMode(true);setMobileSidebar(true);}}><MessageSquare size={20}/><span>Messages</span></button><button aria-current={section==='spaces'||(!section&&!home&&!dmMode)?"page":undefined} onClick={()=>{setSection('spaces');setHome(false);setMobileSidebar(false);}}><Layers size={20}/><span>Spaces</span></button><button aria-current={section==='you'?"page":undefined} onClick={()=>{setSection('you');setHome(false);setMobileSidebar(false);}}><UserRound size={20}/><span>You</span><span className="next-nav-avatar"><PersonAvatar name={currentName} path={profile?.avatar_path} color={profile?.accent_color} own/></span></button></nav>
-      <VoiceCallPanel voice={voice}/>
+      <VoiceCallPanel voice={voice}/><CommunityVoicePanel voice={communityVoice}/>
       {peek && <ProfilePeek person={peek} onClose={()=>setPeek(null)}/>}
       {deleteTarget && <Dialog title="Delete server?" onClose={() => { if (!deletingServerRef.current) { setDeleteTarget(null); setDeleteError(''); } }}>
         <div className="modal-content delete-server-confirmation">
