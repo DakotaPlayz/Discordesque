@@ -207,7 +207,6 @@ export default function DirectMessages({ session, servers, displayName, profile,
       setLoading(false);
     };
     setMessages([]);
-    setText('');
     setError('');
     setLoading(true);
     refresh();
