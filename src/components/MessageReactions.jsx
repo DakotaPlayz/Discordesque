@@ -5,7 +5,7 @@ export function useReactions(kind,messages,uid){
  const ids=JSON.stringify(messages.map(m=>String(m.id)));
  const [rows,setRows]=useState([]),[error,setError]=useState('');
  const refresh=useCallback(async()=>{const list=JSON.parse(ids);if(!list.length){setRows([]);return;}const {data,error}=await supabase.from('mirlume_reactions').select('message_id,user_id,emoji').eq('kind',kind).in('message_id',list);if(error){setError('Reactions unavailable: '+error.message);return;}setRows(data||[]);setError('');},[kind,ids]);
- useEffect(()=>{refresh();const timer=setInterval(refresh,3000);return()=>clearInterval(timer);},[refresh]);
+ useEffect(()=>{refresh();const channel=supabase.channel('reaction-events-'+kind).on('postgres_changes',{event:'*',schema:'public',table:'mirlume_reactions'},()=>refresh()).subscribe();const timer=setInterval(refresh,15000);return()=>{clearInterval(timer);supabase.removeChannel(channel);};},[refresh,kind]);
  async function toggle(id,emoji){id=String(id);const own=rows.some(r=>r.message_id===id&&r.emoji===emoji&&r.user_id===uid);const q=supabase.from('mirlume_reactions');const {error}=await (own?q.delete().eq('kind',kind).eq('message_id',id).eq('user_id',uid).eq('emoji',emoji):q.insert({kind,message_id:id,user_id:uid,emoji}));if(error){setError(error.message);return;}await refresh();}
  return {rows,uid,toggle,error};
 }
