@@ -1,5 +1,5 @@
 import {Home,MessageSquare,Layers,Palette} from 'lucide-react';
-import {useConversationDraft,useComposerEdit,EditPreview,MessageActions,ReplyPreview,useHistorySearch,ConversationSearch} from './components/ConversationTools.jsx';
+import {useConversationDraft,useComposerEdit,EditPreview,useMessageBookmarks,Bookmarks,MessageBody,MessageActions,ReplyPreview,useHistorySearch,ConversationSearch} from './components/ConversationTools.jsx';
 import MessageReactions,{useReactions} from './components/MessageReactions.jsx';
 import AppearanceStudio,{useAppearance,appearanceStyle} from './components/AppearanceStudio.jsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -197,6 +197,7 @@ function ChatApp({ session }) {
   const [draft, setDraft] = useConversationDraft(session.user.id,'channel',activeChannelId);
   const [messageQuery,setMessageQuery]=useState('');
   const history=useHistorySearch('messages','channel_id',activeChannelId,messageQuery,messages,'id, channel_id, author_id, body, created_at, reply_to, edited_at, profiles!messages_author_id_fkey(display_name, avatar_path, banner_path, bio, pronouns, status_text, accent_color)');
+  const bookmarks=useMessageBookmarks(session.user.id,'channel',activeChannelId);
   const [reply,setReply]=useState(null);
   useEffect(()=>setReply(null),[activeChannelId]);
   const composerEdit=useComposerEdit(activeChannelId,session.user.id,messages,'channel_id');
@@ -692,7 +693,7 @@ function ChatApp({ session }) {
           <span className="header-divider" /><span className="header-description">{server ? server.name : 'Your private hangout'}</span>
           {server && <button title="Invite friends" aria-label="Invite friends" className="icon-button invite-header" onClick={() => openDialog('invite')}><UsersRound size={20} /></button>}
         </header>
-        {channel&&<ConversationSearch value={messageQuery} onChange={setMessageQuery}/>}
+        {channel&&<><div className="next-conversation-tools"><ConversationSearch value={messageQuery} onChange={setMessageQuery}/><Bookmarks bookmarks={bookmarks}/></div></>}
       <div className="message-scroll">
           {!channel ? (
             <div className="empty-chat"><div className="empty-chat-icon"><MessageCircle size={39} /></div><h1>Your conversations, your way.</h1><p>Create or join a private space to start chatting across phones and PCs.</p><div className="empty-actions"><button className="primary-button" onClick={() => openDialog('create')}>Create a space <Plus size={17} /></button><button className="secondary-button" onClick={() => openDialog('join')}>Join a space</button></div></div>
@@ -715,7 +716,7 @@ function ChatApp({ session }) {
                     <article className={'message' + (message.author_id===session.user.id?' next-own':'') + (compact ? ' compact' : '')}>
                       {compact ? <span className="compact-time">{timeOf(message.created_at)}</span> :
                         <button type="button" className="message-profile-trigger" onContextMenu={e=>openMemberMenu(e,message.author_id,who)} onClick={()=>openPeek(message.author_id)}><PersonAvatar name={who} path={avatarPath} color={message.profiles?.accent_color} own={message.author_id===session.user.id}/></button>}
-                      <div className="message-content">{!compact && <div className="message-meta"><button type="button" className="message-user-link" onContextMenu={e=>openMemberMenu(e,message.author_id,who)} onClick={()=>openPeek(message.author_id)}>{who}</button><time>{timeOf(message.created_at)}</time></div>}{message.reply_to&&<div className="next-quote">{messages.find(x=>String(x.id)===String(message.reply_to))?.body||'Earlier message'}</div>}<div className="message-body">{message.body}{message.edited_at&&<small> (edited)</small>}</div><MessageActions message={message} own={message.author_id===session.user.id} onReply={m=>{composerEdit.cancel();setReply(m);}} onEdit={x=>changeMessage(x)} onDelete={x=>changeMessage(x,true)}/><MessageReactions id={message.id} reactions={reactions}/></div>
+                      <div className="message-content">{!compact && <div className="message-meta"><button type="button" className="message-user-link" onContextMenu={e=>openMemberMenu(e,message.author_id,who)} onClick={()=>openPeek(message.author_id)}>{who}</button><time>{timeOf(message.created_at)}</time></div>}{message.reply_to&&<div className="next-quote">{messages.find(x=>String(x.id)===String(message.reply_to))?.body||'Earlier message'}</div>}<div className="message-body"><MessageBody body={message.body}/>{message.edited_at&&<small> (edited)</small>}</div><MessageActions onBookmark={bookmarks.toggle} bookmarked={bookmarks.has(message)} message={message} own={message.author_id===session.user.id} onReply={m=>{composerEdit.cancel();setReply(m);}} onEdit={x=>changeMessage(x)} onDelete={x=>changeMessage(x,true)}/><MessageReactions id={message.id} reactions={reactions}/></div>
                     </article>
                   </div>
                 );
