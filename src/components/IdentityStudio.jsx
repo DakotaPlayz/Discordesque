@@ -1,3 +1,4 @@
+import {VisibleProfileLinks} from './CloudPreferences.jsx';
 import {useEffect,useState} from 'react';
 import {Camera, ImagePlus, Save, ShieldCheck, UserRound, Server, Palette, Check, AlertTriangle} from 'lucide-react';
 import {supabase} from '../lib/supabase.js';
@@ -193,7 +194,7 @@ export function ProfilePeek({person,onClose,onMessage}) {
         {person.pronouns&&<small>{person.pronouns}</small>}
         {person.status_text&&<p className="profile-status">{person.status_text}</p>}
         <h4>ABOUT</h4><p>{person.bio||'Nothing here yet.'}</p>
-        {onMessage&&<button type="button" onClick={onMessage} className="primary-button">Send a message</button>}
+        <VisibleProfileLinks uid={person.id||person.user_id}/>{onMessage&&<button type="button" onClick={onMessage} className="primary-button">Send a message</button>}
       </div>
     </section>
   </div>;

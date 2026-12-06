@@ -1,12 +1,35 @@
 import {supabase} from '../lib/supabase.js';
 import {useState,useEffect,useRef} from 'react';
 import {MoreHorizontal,Reply,Pencil,Trash2,Search,X} from 'lucide-react';
+// Local drafts remain usable if the network or new table is unavailable.
+const draftWrites=new Map();
 export function useConversationDraft(uid,kind,id){
  const key='mirlume-draft:'+uid+':'+kind+':'+id;
  const [drafts,setDrafts]=useState({});
- const value=id?(drafts[key]??read(key)):'';
+ const changed=useRef({});
  function read(k){try{return localStorage.getItem(k)||'';}catch{return '';}}
- function setValue(v){if(!id)return;setDrafts(p=>({...p,[key]:v}));try{if(v)localStorage.setItem(key,v);else localStorage.removeItem(key);}catch{}}
+ function store(k,v){try{if(v)localStorage.setItem(k,v);else localStorage.removeItem(k);}catch{}}
+ const value=id?(drafts[key]??read(key)):'';
+ useEffect(()=>{
+  if(!id||!uid)return;let live=true;const rev=changed.current[key]||0;
+  async function load(){
+   const {data,error}=await supabase.from('mirlume_synced_drafts').select('body').eq('user_id',uid).eq('kind',kind).eq('conversation_id',id).maybeSingle();
+   if(!live||error||!data||(changed.current[key]||0)!==rev||draftWrites.has(key)||read(key))return;
+   setDrafts(p=>({...p,[key]:data.body}));store(key,data.body);
+  }
+  void load().catch(()=>{});return()=>{live=false;};
+ },[key,uid,kind,id]);
+ function setValue(v){
+  if(!id)return;changed.current[key]=(changed.current[key]||0)+1;
+  setDrafts(p=>({...p,[key]:v}));store(key,v);
+  const previous=draftWrites.get(key);if(previous?.timer)clearTimeout(previous.timer);
+  const job={chain:previous?.chain||Promise.resolve()};
+  const write=()=>{job.timer=null;job.chain=job.chain.catch(()=>{}).then(async()=>{
+   if(v){await supabase.from('mirlume_synced_drafts').upsert({user_id:uid,kind,conversation_id:id,body:v,updated_at:new Date().toISOString()});}
+   else{await supabase.from('mirlume_synced_drafts').delete().eq('user_id',uid).eq('kind',kind).eq('conversation_id',id);}
+  }).catch(()=>{}).finally(()=>{if(draftWrites.get(key)===job)draftWrites.delete(key);});};
+  draftWrites.set(key,job);if(v)job.timer=setTimeout(write,500);else write();
+ }
  return [value,setValue];
 }
 export function MessageActions({message,own,onReply,onEdit,onDelete}){
