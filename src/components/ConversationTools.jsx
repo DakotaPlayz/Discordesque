@@ -1,5 +1,6 @@
 import {supabase} from '../lib/supabase.js';
-import {useState,useEffect} from 'react';
+import {useState,useEffect,useRef} from 'react';
+import {MoreHorizontal,Reply,Pencil,Trash2,Search,X} from 'lucide-react';
 export function useConversationDraft(uid,kind,id){
  const key='mirlume-draft:'+uid+':'+kind+':'+id;
  const [drafts,setDrafts]=useState({});
@@ -9,7 +10,15 @@ export function useConversationDraft(uid,kind,id){
  return [value,setValue];
 }
 export function MessageActions({message,own,onReply,onEdit,onDelete}){
- return <div className="next-message-actions"><button type="button" onClick={()=>onReply(message)}>Reply</button>{own&&<><button type="button" onClick={()=>onEdit(message)}>Edit</button><button type="button" onClick={()=>onDelete(message)}>Delete</button></>}</div>;
+ const [open,setOpen]=useState(false);const root=useRef(null);
+ useEffect(()=>{if(!open)return;const close=e=>{if(!root.current?.contains(e.target))setOpen(false);};const key=e=>{if(e.key==='Escape')setOpen(false);};document.addEventListener('pointerdown',close);document.addEventListener('keydown',key);return()=>{document.removeEventListener('pointerdown',close);document.removeEventListener('keydown',key);};},[open]);
+ function act(fn){setOpen(false);fn(message);}
+ return <div className="next-message-actions" ref={root}><button type="button" className="next-more-action" aria-label="Message actions" aria-expanded={open} onClick={()=>setOpen(v=>!v)}><MoreHorizontal size={18}/></button><div className={'next-action-options'+(open?' is-open':'')}><button type="button" onClick={()=>act(onReply)}><Reply size={15}/> Reply</button>{own&&<><button type="button" onClick={()=>act(onEdit)}><Pencil size={15}/> Edit</button><button type="button" onClick={()=>act(onDelete)}><Trash2 size={15}/> Delete</button></>}</div></div>;
+}
+export function ConversationSearch({value,onChange}){
+ const [open,setOpen]=useState(false);const input=useRef(null);
+ useEffect(()=>{if(open)input.current?.focus();},[open]);
+ return <div className={'next-message-search'+(open||value?' search-open':'')}><button type="button" className="next-search-toggle" aria-label={open?'Close search':'Search conversation'} aria-expanded={open||Boolean(value)} onClick={()=>{if(open||value){onChange('');setOpen(false);}else setOpen(true);}}>{open||value?<X size={18}/>:<Search size={18}/>}<span>{open||value?'Close':'Search'}</span></button><input ref={input} aria-label="Search conversation history" placeholder="Search conversation history…" value={value} onChange={e=>onChange(e.target.value)}/>{value&&<button type="button" className="secondary-button" onClick={()=>onChange('')}>Clear</button>}</div>;
 }
 export function ReplyPreview({reply,onCancel}){return reply&&<div className="next-reply-preview"><span>Replying to: {reply.body}</span><button type="button" onClick={onCancel} aria-label="Cancel reply">×</button></div>}
 
