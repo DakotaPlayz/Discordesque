@@ -223,3 +223,5 @@
  .app-shell.next-shell.swipe-conversation>.chat:focus-within{scroll-margin:0}
 }
 @media(prefers-reduced-motion:reduce){.app-shell.next-shell.swipe-conversation>.chat{transition:none!important}}
+
+.phase-settings{display:grid;gap:12px;padding:14px;max-height:65dvh;overflow:auto}.phase-settings-row{display:flex;align-items:center;gap:12px;text-align:left}.phase-settings-row span{display:grid;gap:3px}.phase-settings-row small{opacity:.8;font-size:12px}.phase-settings fieldset{display:grid;gap:10px;border:1px solid #8885;border-radius:var(--next-radius);padding:12px}.phase-settings label{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.phase-settings input[type=search]{width:100%}.phase-strong-focus :focus-visible{outline:3px solid var(--next-accent)!important;outline-offset:3px!important}.next-shell .phase-settings input[type=range]{accent-color:var(--next-accent)}
