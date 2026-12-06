@@ -1,6 +1,6 @@
 // Mirlume hosted DM attachments: persist independently of sender's connection.
 // Enabled only after the owner deploys an HTTPS attachment server and sets
-// VITE_ATTACHMENT_SERVER_URL. Up to 20 GiB/file, automatic 7-day expiry.
+// VITE_ATTACHMENT_SERVER_URL. Up to 20 GiB/file, automatic 24-hour expiry.
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {Paperclip,FileUp,Download,LoaderCircle,X,Check,Clock3} from 'lucide-react';
@@ -26,7 +26,7 @@ async function request(url,options={}){
       return await fetch(base+url,{...options,headers:{Authorization:'Bearer '+accessToken,...options.headers}});
     } catch (err) {
       if (err instanceof TypeError) {
-        throw Error('Could not reach Mirlume file storage. On Android this may be blocked by the Cloudflare Worker origin settings (https://localhost), or the Worker may be offline. Ask the server owner to deploy the latest Cloudflare R2 Worker.');
+        throw new Error('File storage request failed. Check your connection or retry. If this persists, check the Worker origin settings for '+window.location.origin+'.',{cause:err});
       }
       throw err;
     }
@@ -50,22 +50,48 @@ export default function HostedDmFiles({session,conversationId,peerName}) {
   const [progress,setProgress]=useState(0);
   const [status,setStatus]=useState('');
   const [error,setError]=useState('');
+  const [listError,setListError]=useState('');
   const picker=useRef(null),mounted=useRef(true),abort=useRef(null);
   const busy=useRef(false);
+  const listing=useRef(null);
+  const failures=useRef(0);
   const refresh=useCallback(async()=>{
-    if(!conversationId)return;
+    if(!conversationId||listing.current)return;
+    const controller=new AbortController();
+    listing.current=controller;
+    const timeout=setTimeout(()=>controller.abort(),15000);
     try{
-      const response=await request('/v1/conversations/'+conversationId+'/files');
+      const response=await request('/v1/conversations/'+conversationId+'/files',{signal:controller.signal});
       const data=await response.json();
-      if(mounted.current)setFiles(data.files||[]);
-    }catch(e){if(mounted.current)setError(e.message);}
+      if(!Array.isArray(data.files))throw Error('Unexpected file list response.');
+      if(mounted.current&&!controller.signal.aborted){
+        setFiles(data.files);
+        failures.current=0;
+        setListError('');
+      }
+    }catch(e){
+      if(mounted.current&&listing.current===controller){
+        failures.current+=1;
+        if(failures.current>=3)setListError(controller.signal.aborted?'File list request timed out.':e.message);
+      }
+    }finally{
+      clearTimeout(timeout);
+      if(listing.current===controller)listing.current=null;
+    }
   },[conversationId]);
   useEffect(()=>{
-    mounted.current=true;refresh();
-    const timer=setInterval(refresh,9000);
-    const onFocus=()=>refresh();
+    mounted.current=true;
+    failures.current=0;
+    let stopped=false,timer;
+    const poll=async()=>{
+      if(stopped)return;
+      if(!document.hidden&&!busy.current)await refresh();
+      if(!stopped)timer=setTimeout(poll,failures.current?Math.min(60000,9000*2**Math.min(failures.current,3)):9000);
+    };
+    poll();
+    const onFocus=()=>{if(!busy.current)refresh();};
     window.addEventListener('focus',onFocus);
-    return()=>{mounted.current=false;clearInterval(timer);window.removeEventListener('focus',onFocus);abort.current?.abort();};
+    return()=>{stopped=true;mounted.current=false;clearTimeout(timer);window.removeEventListener('focus',onFocus);const pending=listing.current;listing.current=null;pending?.abort();abort.current?.abort();};
   },[refresh]);
   async function send(file){
     if(!file||busy.current)return;
@@ -146,6 +172,7 @@ export default function HostedDmFiles({session,conversationId,peerName}) {
     <button type="button" className="file-share-button" onClick={()=>picker.current?.click()} disabled={working}
       title={'Upload an attachment for '+peerName} aria-label={'Attach file for '+peerName}><Paperclip size={20}/></button>
     {display&&createPortal(<div className="dm-file-history" aria-label="DM file attachments">
+      {listError&&<div className="dm-file-list-warning" role="status"><small>{listError}</small> <button type="button" className="subtle-link" onClick={refresh}>Retry file list</button></div>}
       {files.map(f=><article className="dm-file-tile" key={f.id}>
         <div className="dm-file-symbol"><FileUp size={18}/></div>
         <div className="dm-file-description"><strong title={f.filename}>{f.filename}</strong>
