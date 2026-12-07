@@ -41,5 +41,4 @@ jobs:
           path: |
             playwright-report/
             test-results/
-            tests/checklist-69.json
           if-no-files-found: warn

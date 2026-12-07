@@ -56,26 +56,3 @@ export default function ContextMenu({menu,onClose,items=[]}) {
     {renderList(items)}
   </div></>,document.body);
 }
-
- // Shared touch context-menu gesture. Mouse right-click remains native to React.
- export function useLongPressMenu(){
-   const pending=useRef(null), suppressed=useRef(null);
-   const cancel=()=>{if(pending.current){clearTimeout(pending.current.timer);pending.current=null;}};
-   useEffect(()=>()=>{if(pending.current)clearTimeout(pending.current.timer);},[]);
-   return (open,tap)=>({
-     style:{userSelect:'none',WebkitUserSelect:'none',WebkitTouchCallout:'none'},
-     onPointerDown:e=>{
-       if(e.pointerType!=='touch'&&e.pointerType!=='pen')return;
-       cancel();suppressed.current=null;
-       const target=e.currentTarget,x=e.clientX,y=e.clientY,id=e.pointerId;
-       pending.current={id,x,y,timer:setTimeout(()=>{
-         pending.current=null;suppressed.current={target,until:Date.now()+1500};
-         open({clientX:x,clientY:y,preventDefault(){}});
-       },500)};
-     },
-     onPointerMove:e=>{const p=pending.current;if(p&&p.id===e.pointerId&&Math.hypot(e.clientX-p.x,e.clientY-p.y)>10)cancel();},
-     onPointerUp:cancel,onPointerCancel:cancel,onPointerLeave:cancel,
-     onContextMenu:e=>{e.preventDefault();if(pending.current||suppressed.current?.target===e.currentTarget&&Date.now()<suppressed.current.until)return;open(e);},
-     onClick:e=>{if(suppressed.current?.target===e.currentTarget&&Date.now()<suppressed.current.until){e.preventDefault();e.stopPropagation();suppressed.current=null;return;}tap?.(e);}
-   });
- }
