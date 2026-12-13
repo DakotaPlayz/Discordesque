@@ -3,6 +3,7 @@ import { Phone, PhoneOff, Mic, MicOff, Volume2, MonitorUp, MonitorOff, Maximize2
 import { supabase } from '../lib/supabase.js';
 import { CallRingtone } from './CallRingtone.jsx';
 import { Capacitor } from '@capacitor/core';
+import { captureVoice, VoiceProcessingControls } from './VoiceProcessing.jsx';
 
 const ICE_SERVERS = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
 const RING_TIMEOUT_MS = 60000;
@@ -24,6 +25,7 @@ function describeMicrophoneError(err) {
 export function useVoiceCalls(uid) {
   const [call, setCall] = useState(null);
   const [muted, setMuted] = useState(false);
+  const [localAudioTrack, setLocalAudioTrack] = useState(null);
   const [remoteStream, setRemoteStream] = useState(null);
   const [remoteScreenStream, setRemoteScreenStream] = useState(null);
   const [sharingScreen, setSharingScreen] = useState(false);
@@ -60,6 +62,7 @@ export function useVoiceCalls(uid) {
     }
     setCall(null);
     setMuted(false);
+    setLocalAudioTrack(null);
     setRemoteStream(null);
     setRemoteScreenStream(null);
     setSharingScreen(false);
@@ -95,14 +98,13 @@ export function useVoiceCalls(uid) {
     if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) {
       throw new Error('Voice calling requires microphone access and WebRTC on this device.');
     }
-    const stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false
-    });
+    const stream = await captureVoice();
     if (currentRef.current !== current) {
       stream.getTracks().forEach(track => track.stop());
       return null;
     }
     current.localStream = stream;
+    setLocalAudioTrack(stream.getAudioTracks()[0]);
     const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
     current.pc = pc;
     stream.getTracks().forEach(track => pc.addTrack(track, stream));
@@ -522,7 +524,7 @@ export function useVoiceCalls(uid) {
     };
   }, [uid, handleSignal]);
 
-  return { call, muted, remoteStream, error, dismissError: () => setError(''),
+  return { call, muted, localAudioTrack, remoteStream, error, dismissError: () => setError(''),
     remoteScreenStream, sharingScreen, screenBusy, screenInfo, startScreenShare, stopScreenShare,
     startCall, acceptCall, endCall, toggleMute };
 }
@@ -531,6 +533,8 @@ export function VoiceCallPanel({ voice }) {
   const audioRef = useRef(null);
   const videoRef = useRef(null);
   const [needsAudio, setNeedsAudio] = useState(false);
+  const [outputVolume, setOutputVolume] = useState(1);
+  useEffect(() => { if (audioRef.current) audioRef.current.volume = outputVolume; }, [outputVolume]);
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
@@ -590,6 +594,8 @@ export function VoiceCallPanel({ voice }) {
           ? ' · ' + voice.screenInfo.width + '×' + voice.screenInfo.height + (voice.screenInfo.fps ? ' · capture ' + Math.round(voice.screenInfo.fps) + ' FPS' : '')
           : ' · up to 60 FPS'}
       </div>}
+      {voice.localAudioTrack && <VoiceProcessingControls track={voice.localAudioTrack} />}
+      {voice.remoteStream && <label style={{display:'flex',gap:8,alignItems:'center'}}>Call volume <input aria-label="Call volume" type="range" min="0" max="1" step="0.05" value={outputVolume} onChange={e=>setOutputVolume(Number(e.target.value))}/></label>}
       <div className="voice-call-actions">
         {voice.call.phase === 'incoming'
           ? <button type="button" className="voice-call-accept" onClick={voice.acceptCall}><Phone size={17}/> Answer</button>
