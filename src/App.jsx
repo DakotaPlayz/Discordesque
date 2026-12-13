@@ -65,6 +65,7 @@ function SetupScreen() {
 
 function AuthScreen() {
   const [register, setRegister] = useState(false);
+  const [recover, setRecover] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [pending, setPending] = useState(false);
@@ -75,6 +76,12 @@ function AuthScreen() {
     setPending(true);
     setNotice('');
     try {
+      if (recover) {
+        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: confirmationUrl });
+        if (error) throw error;
+        setNotice('If an account exists for this email, a password reset link has been sent. Check your inbox and spam folder.');
+        return;
+      }
       const result = register
         ? await supabase.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: confirmationUrl } })
         : await supabase.auth.signInWithPassword({ email: email.trim(), password });
@@ -102,15 +109,18 @@ function AuthScreen() {
       </div>
       <form className="auth-card" onSubmit={submit}>
         <Brand />
-        <h2>{register ? 'Create your account' : 'Welcome back'}</h2>
-        <p>{register ? 'One account works on your phone and PC.' : 'Sign in to pick up where you left off.'}</p>
+        <h2>{recover ? 'Reset your password' : register ? 'Create your account' : 'Welcome back'}</h2>
+        <p>{recover ? 'Enter your account email and we’ll send you a secure reset link.' : register ? 'One account works on your phone and PC.' : 'Sign in to pick up where you left off.'}</p>
         <label htmlFor="email">EMAIL</label>
         <input id="email" type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required />
-        <label htmlFor="password">PASSWORD</label>
-        <input id="password" type="password" autoComplete={register ? 'new-password' : 'current-password'} minLength={6} placeholder="At least 6 characters" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        {!recover && <>
+          <label htmlFor="password">PASSWORD</label>
+          <input id="password" type="password" autoComplete={register ? 'new-password' : 'current-password'} minLength={6} placeholder="At least 6 characters" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          {!register && <button type="button" className="link-button" disabled={pending} onClick={() => { setRecover(true); setPassword(''); setNotice(''); }}>Forgot your password?</button>}
+        </>}
         {notice && <div className="inline-notice" role="status">{notice}</div>}
-        <button className="primary-button wide" type="submit" disabled={pending}>{pending ? 'Working...' : register ? 'Create account' : 'Sign in'} <ArrowRight size={18} /></button>
-        <div className="auth-toggle">{register ? 'Already have an account?' : 'New to Mirlume?'} <button type="button" className="link-button" onClick={() => { setRegister(!register); setNotice(''); }}>{register ? 'Sign in' : 'Create an account'}</button></div>
+        <button className="primary-button wide" type="submit" disabled={pending}>{pending ? 'Working...' : recover ? 'Send reset link' : register ? 'Create account' : 'Sign in'} <ArrowRight size={18} /></button>
+        {recover ? <div className="auth-toggle"><button type="button" className="link-button" disabled={pending} onClick={() => { setRecover(false); setNotice(''); }}>Back to sign in</button></div> : <div className="auth-toggle">{register ? 'Already have an account?' : 'New to Mirlume?'} <button type="button" className="link-button" disabled={pending} onClick={() => { setRegister(!register); setNotice(''); }}>{register ? 'Sign in' : 'Create an account'}</button></div>}
       </form>
     </div>
   );
@@ -142,6 +152,71 @@ function Avatar({ name, own = false }) {
 }
 
 
+function PasswordRecoveryScreen({ session, onFinish }) {
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [pending, setPending] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [complete, setComplete] = useState(false);
+
+  async function submit(event) {
+    event.preventDefault();
+    if (pending || !session) return;
+    if (password.length < 6 || password !== confirm) {
+      setNotice('Enter matching passwords of at least 6 characters.');
+      return;
+    }
+    setPending(true);
+    setNotice('');
+    try {
+      const { error } = await supabase.auth.updateUser({ password });
+      if (error) throw error;
+      setPassword('');
+      setConfirm('');
+      setComplete(true);
+    } catch (error) {
+      setNotice(error.message || 'Could not reset your password.');
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function finish() {
+    setPending(true);
+    setNotice('');
+    try {
+      if (session) {
+        const { error } = await supabase.auth.signOut({ scope: 'local' });
+        if (error) throw error;
+      }
+      onFinish();
+    } catch (error) {
+      setNotice(error.message || 'Could not sign out. Please try again.');
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <div className="splash">
+      <form className="auth-card" onSubmit={submit}>
+        <Brand />
+        <h2>{complete ? 'Password updated!' : 'Choose a new password'}</h2>
+        <p>{complete ? 'You can now sign in on your phone, computer or the web using your new password.' : session ? 'Enter and confirm your new Mirlume password.' : 'This recovery session is no longer valid. Return to sign in and request another reset link.'}</p>
+        {!complete && session && <>
+          <label htmlFor="recovery-password">NEW PASSWORD</label>
+          <input id="recovery-password" type="password" autoComplete="new-password" minLength={6} value={password} onChange={e => setPassword(e.target.value)} required disabled={pending} />
+          <label htmlFor="recovery-confirm">CONFIRM PASSWORD</label>
+          <input id="recovery-confirm" type="password" autoComplete="new-password" minLength={6} value={confirm} onChange={e => setConfirm(e.target.value)} required disabled={pending} />
+          <button className="primary-button wide" type="submit" disabled={pending}>{pending ? 'Updating...' : 'Update password'} <ArrowRight size={18}/></button>
+        </>}
+        {notice && <div className="inline-notice" role="status">{notice}</div>}
+        <button type="button" className={complete || !session ? 'primary-button wide' : 'link-button'} disabled={pending} onClick={finish}>{complete || !session ? 'Back to sign in' : 'Cancel password reset'}</button>
+      </form>
+    </div>
+  );
+}
+
 function ConfirmationScreen({ session, onContinue }) {
   const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ''));
   const linkError = fragment.get('error_description') || fragment.get('error_code');
@@ -158,7 +233,7 @@ function ConfirmationScreen({ session, onContinue }) {
         <p>{success
           ? 'You are all set. Your email is verified, and your Mirlume account can now sign in across Windows, Android, iOS and the web.'
           : linkError
-            ? 'That confirmation link may be invalid or expired. Return to Mirlume and try signing in, or request a new verification email.'
+            ? 'That email link may be invalid or expired. Return to Mirlume and request a new verification or password reset email.'
             : 'We could not find an authenticated session from that link. Please check the newest confirmation email and try again.'}</p>
         {success ? (
           <>
@@ -845,6 +920,9 @@ function playIncomingMessageSound() {
 export default function App() {
   const [session, setSession] = useState(null);
   const [checking, setChecking] = useState(true);
+  const [recoveryUser, setRecoveryUser] = useState(() => {
+    try { return window.sessionStorage.getItem('mirlume-password-recovery'); } catch { return null; }
+  });
   const [showConfirmation, setShowConfirmation] = useState(
     new URLSearchParams(window.location.search).has('confirmed')
   );
@@ -855,14 +933,29 @@ export default function App() {
     supabase.auth.getSession().then(({ data }) => {
       if (active) { setSession(data.session); setChecking(false); }
     }).catch(() => { if (active) setChecking(false); });
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      if (active) { setSession(nextSession); setChecking(false); }
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (!active) return;
+      if (event === 'PASSWORD_RECOVERY' && nextSession?.user?.id) {
+        const id = nextSession.user.id;
+        try { window.sessionStorage.setItem('mirlume-password-recovery', id); } catch {}
+        setRecoveryUser(id);
+      }
+      setSession(nextSession);
+      setChecking(false);
     });
     return () => { active = false; subscription.unsubscribe(); };
   }, []);
 
   if (!configured) return <SetupScreen />;
   if (checking) return <div className="loading-screen"><Brand /><p>Connecting to your space...</p></div>;
+  if (recoveryUser) {
+    return <PasswordRecoveryScreen session={session?.user?.id === recoveryUser ? session : null} onFinish={() => {
+      try { window.sessionStorage.removeItem('mirlume-password-recovery'); } catch {}
+      window.history.replaceState(null, '', window.location.pathname);
+      setRecoveryUser(null);
+      setShowConfirmation(false);
+    }} />;
+  }
   if (showConfirmation) {
     return <ConfirmationScreen session={session} onContinue={() => {
       window.history.replaceState(null, '', window.location.pathname);
