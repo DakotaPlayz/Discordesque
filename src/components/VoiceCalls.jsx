@@ -6,12 +6,16 @@ import { Capacitor } from '@capacitor/core';
 
 const ICE_SERVERS = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
 const RING_TIMEOUT_MS = 60000;
+const RECONNECT_TIMEOUT_MS = 25000;
 
 function describeMicrophoneError(err) {
   if (Capacitor.getPlatform() === 'android' &&
       (err?.name === 'NotAllowedError' || /permission denied/i.test(err?.message || ''))) {
     return 'Android denied WebRTC microphone access. This may happen in older Mirlume APKs that lack MODIFY_AUDIO_SETTINGS. Install the newest Android build and try again. If it persists, check Microphone in Android app permissions.';
   }
+  if (err?.name === 'NotAllowedError') return 'Microphone access was denied. Allow microphone access in your browser site settings, then try again.';
+  if (err?.name === 'NotFoundError') return 'No microphone was found. Connect or select a microphone and try again.';
+  if (err?.name === 'NotReadableError') return 'The microphone is unavailable. Check your system microphone permissions or close other apps using it.';
   return err?.message || 'Could not access the microphone.';
 }
 
@@ -85,6 +89,9 @@ export function useVoiceCalls(uid) {
   }, [endCall]);
 
   const attachPeer = useCallback(async (current) => {
+    if (!Capacitor.isNativePlatform() && !window.isSecureContext) {
+      throw new Error('Voice calling requires HTTPS. Open the secure Mirlume website and try again.');
+    }
     if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) {
       throw new Error('Voice calling requires microphone access and WebRTC on this device.');
     }
@@ -118,7 +125,10 @@ export function useVoiceCalls(uid) {
         track.onended = hide;
         show();
       } else if (event.track.kind === 'audio') {
-        setRemoteStream(new MediaStream([event.track]));
+        const track = event.track;
+        // Keep one stable stream so delayed track unmute does not restart browser playback.
+        const stream = event.streams?.[0] || new MediaStream([track]);
+        setRemoteStream(stream);
       }
     };
     pc.onicecandidate = (event) => {
@@ -143,6 +153,13 @@ export function useVoiceCalls(uid) {
       } else if (pc.connectionState === 'disconnected') {
         current.phase = 'reconnecting';
         setCall(old => old?.id === current.id ? { ...old, phase: 'reconnecting' } : old);
+        clearTimeout(timeoutRef.current);
+        timeoutRef.current = setTimeout(() => {
+          if (currentRef.current === current && pc.connectionState !== 'connected') {
+            void endCall('hangup');
+            setError('Voice connection could not recover. Try calling again; a TURN relay may be required on this network.');
+          }
+        }, RECONNECT_TIMEOUT_MS);
       } else if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
         void endCall('hangup');
         setError('Voice connection ended. A TURN server may be needed on this network.');
@@ -342,6 +359,7 @@ export function useVoiceCalls(uid) {
     let current = currentRef.current;
     if (row.signal_type === 'offer') {
       if (Date.now() - Date.parse(row.created_at) > RING_TIMEOUT_MS) return;
+      if (!current && row.payload?.renegotiate === true) return;
       if (current) {
         if (current.id === row.call_id && row.payload?.renegotiate === true &&
             current.peerId === row.sender_id && current.pc?.signalingState === 'stable') {
@@ -412,8 +430,11 @@ export function useVoiceCalls(uid) {
         if (!description || description.type !== 'answer') return;
         await current.pc.setRemoteDescription(new RTCSessionDescription(description));
         current.remoteDescriptionSet = true;
-        current.phase = 'connecting';
-        setCall(old => old?.id === current.id ? { ...old, phase: 'connecting' } : old);
+        if (currentRef.current !== current) return;
+        if (current.pc.connectionState !== 'connected') {
+          current.phase = 'connecting';
+          setCall(old => old?.id === current.id ? { ...old, phase: 'connecting' } : old);
+        }
         await flushCandidates(current);
       } catch (e) {
         await endCall('hangup');
@@ -427,31 +448,70 @@ export function useVoiceCalls(uid) {
   useEffect(() => {
     if (!uid) return;
     let active = true;
+    let polling = false;
+    let timer;
+    let queue = Promise.resolve();
+    const seen = new Map();
+    function enqueue(row, recovered = false) {
+      queue = queue.then(async () => {
+        if (!active || !row || seen.has(row.id)) return;
+        const current = currentRef.current;
+        // Do not mark an early ICE candidate as consumed until its offer is known.
+        if (row.signal_type !== 'offer' && current?.id !== row.call_id) return;
+        if (recovered && row.signal_type === 'offer' && !current) {
+          if (row.payload?.renegotiate === true) return;
+          const { data, error } = await supabase.from('mirlume_call_signals')
+            .select('id').eq('call_id', row.call_id)
+            .in('signal_type', ['hangup', 'decline']).limit(1);
+          if (error) throw error;
+          if (!active) return;
+          if (data?.length) { seen.set(row.id, Date.now()); return; }
+        }
+        await handleSignal(row);
+        seen.set(row.id, Date.now());
+      }).catch(err => console.warn('Voice signaling recovery:', err));
+      return queue;
+    }
+    async function recover() {
+      if (!active || polling) return;
+      polling = true;
+      try {
+        const now = Date.now();
+        for (const [id, at] of seen) if (now - at > RING_TIMEOUT_MS * 2) seen.delete(id);
+        const since = new Date(now - RING_TIMEOUT_MS).toISOString();
+        const current = currentRef.current;
+        // Recover all recent signals for a live call, not just the original offer.
+        let query = supabase.from('mirlume_call_signals').select('*')
+          .eq('recipient_id', uid).gte('created_at', since).order('id', { ascending: true }).limit(300);
+        if (current) query = query.eq('call_id', current.id);
+        else query = query.eq('signal_type', 'offer');
+        const { data, error } = await query;
+        if (error) throw error;
+        for (const row of data || []) {
+          if (!active) return;
+          await enqueue(row, true);
+        }
+      } catch (err) { console.warn('Could not recover voice signals:', err); }
+      finally { polling = false; }
+    }
     const channel = supabase.channel('voice-signals-' + uid)
       .on('postgres_changes', {
         event: 'INSERT', schema: 'public', table: 'mirlume_call_signals',
         filter: 'recipient_id=eq.' + uid
-      }, ({ new: row }) => { if (active) void handleSignal(row); })
+      }, ({ new: row }) => { if (active) void enqueue(row); })
       .subscribe(status => {
-        // Recover offers received during a short disconnect or while switching pages.
-        if (status === 'SUBSCRIBED' && active) {
-          void (async () => {
-            const since = new Date(Date.now() - RING_TIMEOUT_MS).toISOString();
-            const { data } = await supabase.from('mirlume_call_signals')
-              .select('*').eq('recipient_id', uid).eq('signal_type', 'offer')
-              .gte('created_at', since).order('created_at', { ascending: false }).limit(3);
-            for (const offer of data || []) {
-              if (!active || currentRef.current) break;
-              const { data: updates } = await supabase.from('mirlume_call_signals')
-                .select('signal_type').eq('call_id', offer.call_id)
-                .in('signal_type', ['hangup', 'decline']).limit(1);
-              if (!updates?.length) await handleSignal(offer);
-            }
-          })();
-        }
+        if (status === 'SUBSCRIBED' && active) void recover();
       });
+    // Browser tabs and mobile clients may briefly miss realtime delivery.
+    // Poll recent rows as a fallback, deduplicated against live events.
+    async function tick() {
+      await recover();
+      if (active) timer = setTimeout(tick, currentRef.current ? 1500 : 5000);
+    }
+    void tick();
     return () => {
       active = false;
+      clearTimeout(timer);
       supabase.removeChannel(channel);
       clearTimeout(timeoutRef.current);
       const c = currentRef.current;
@@ -474,9 +534,21 @@ export function VoiceCallPanel({ voice }) {
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
+    let active = true;
     audio.srcObject = voice.remoteStream;
     setNeedsAudio(false);
-    if (voice.remoteStream) audio.play().catch(() => setNeedsAudio(true));
+    const play = () => {
+      if (!voice.remoteStream || !active) return;
+      audio.play().then(() => { if (active) setNeedsAudio(false); })
+        .catch(() => { if (active) setNeedsAudio(true); });
+    };
+    play();
+    const tracks = voice.remoteStream?.getAudioTracks() || [];
+    tracks.forEach(track => track.addEventListener('unmute', play));
+    return () => {
+      active = false;
+      tracks.forEach(track => track.removeEventListener('unmute', play));
+    };
   }, [voice.remoteStream]);
 
   useEffect(() => {
@@ -533,9 +605,9 @@ export function VoiceCallPanel({ voice }) {
           {voice.sharingScreen ? <MonitorOff size={17}/> : <MonitorUp size={17}/>}
           {voice.screenBusy ? 'Starting…' : voice.sharingScreen ? 'Stop sharing' : 'Share screen'}
         </button>}
-        {needsAudio && <button type="button" className="icon-button"
-          title="Enable incoming audio" onClick={() => audioRef.current?.play().then(() => setNeedsAudio(false)).catch(() => {})}>
-          <Volume2 size={20}/>
+        {needsAudio && <button type="button" className="voice-screen-button"
+          title="Enable incoming audio" onClick={() => audioRef.current?.play().then(() => setNeedsAudio(false)).catch(() => setNeedsAudio(true))}>
+          <Volume2 size={20}/> Enable audio
         </button>}
         <button type="button" className="voice-call-end" onClick={() => voice.endCall(voice.call.phase === 'incoming' ? 'decline' : 'hangup')}>
           <PhoneOff size={17}/> {voice.call.phase === 'incoming' ? 'Decline' : 'End'}
